@@ -152,10 +152,66 @@ modo prudente: estos sitios bloquean más rápido que Google Maps.
 
 ---
 
+## Objetivo: clientes OLZ Media o aliados Colabella (v5.5)
+
+Arriba en Configuración elige el **Objetivo**. Cambia cómo se ordenan los
+leads (score) y qué datos extra se calculan. Recomendado: un **perfil** para
+cada campaña (ej. "OLZ clientes" y "Colabella"), así cada uno guarda sus
+mensajes, leads y seguimiento por separado.
+
+### Clientes para OLZ Media — auditoría web
+Con *Auditar webs* activo, cada negocio recibe:
+- **Oportunidad (0-10)**: cuánto necesita tus servicios.
+- **Servicio sugerido**: Página web nueva, Rediseño web, Tienda virtual,
+  Optimización y hosting, Chatbot IA / WhatsApp, SEO y analítica,
+  Automatización con IA.
+- **Problemas web**: sin web, web caída, sin HTTPS, no adaptada a móvil,
+  lenta, © antiguo, constructor gratuito (Wix, Webnode…), comercio sin
+  tienda online, sin WhatsApp/chat, sin analítica, SEO básico incompleto.
+Filtro **Oportunidad alta** = 6 o más.
+
+### Fuente: Directorios de empresas
+Busca tus nichos en portales como Páginas Amarillas (Colombia, Panamá, RD,
+España) y Cylex (España, Venezuela). Botón **País** carga ciudades y
+portales; puedes agregar otros portales (uno por línea). Lee los datos
+estructurados que publican los portales; si falta el teléfono lo busca en
+Maps y si falta la web, en internet.
+
+### Aliados Colabella — puntaje pet-friendly
+`Puntaje mascotas` (0-10): admite mascotas, sin cargo extra, perros grandes,
+jardín/zona verde, playa. Destinos predefinidos de República Dominicana y
+plantilla de nichos "Colabella · lugares pet-friendly".
+
+### 🔍 Probar fuente
+En Booking, Airbnb y Directorios: hace una prueba corta contra el sitio
+real y muestra en el Registro qué campos lee (✓) y cuáles no (✗), con
+capturas en `debug/`. No guarda leads.
+
+### Seguimiento por etapas
+Columna **Etapa**: Por contactar → Contactado → Seguimiento enviado →
+Respondió → Aceptó (permiso) → Publicado / Rechazó.
+- Al abrir WhatsApp o Correo desde la tabla, pasa solo a *Contactado*.
+- **🔔 Toca insistir**: contactados hace N días (Ajustes) sin respuesta. El
+  botón de contacto usa entonces el **segundo mensaje**.
+- **Aceptó** abre un cuadro para registrar el permiso (fecha, canal, quién
+  autorizó, nota): tu respaldo legal para publicarlo.
+- El Excel exportado trae una hoja **Seguimiento** con todo esto.
+
+### Mensajes personalizados
+Ajustes → *Plantillas listas*: Colabella u OLZ Media (con segundo mensaje y
+línea para darse de baja). Variables: {nombre}, {zona}, {detalle} (frase
+concreta: su política de mascotas o lo que le falta a su web), {servicio},
+{problema_web}, {mascotas}, {web}.
+
+Zonas predefinidas de Google Maps: República Dominicana, Colombia, Panamá,
+Venezuela y España.
+
+---
+
 ## Aviso legal
 
 Extraer datos de Google Maps, Booking o Airbnb va contra sus Términos de
 Servicio y pueden bloquear el acceso. Úsalo con datos públicos de negocios y cumpliendo la ley de
-protección de datos aplicable (en Colombia, Ley 1581 de 2012 / Habeas Data;
+protección de datos y de comunicaciones comerciales aplicable (en Colombia, Ley 1581 de 2012 / Habeas Data;
 en República Dominicana, Ley 172-13). Publica un negocio solo con su permiso.
 La venta de la herramienta o de los datos es responsabilidad de quien la opera.
