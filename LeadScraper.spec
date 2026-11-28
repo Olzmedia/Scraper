@@ -32,6 +32,10 @@ datas += [
     ("web/inter-latin-600-normal.woff2", "web"),
     ("web/inter-latin-700-normal.woff2", "web"),
     ("web/inter-latin-800-normal.woff2", "web"),
+    ("web/jetbrains-mono-latin-400-normal.woff2", "web"),
+    ("web/jetbrains-mono-latin-500-normal.woff2", "web"),
+    ("web/jetbrains-mono-latin-700-normal.woff2", "web"),
+    ("web/jetbrains-mono-latin-800-normal.woff2", "web"),
     ("icono.ico", "."),
     ("icono.png", "."),
 ]
