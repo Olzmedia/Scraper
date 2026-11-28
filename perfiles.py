@@ -368,24 +368,27 @@ def guardar_seguimiento(nombre, seg):
 
 # ---------- plantillas de mensaje (WhatsApp / correo) por perfil ----------
 _MSJ_DEF = {
-    "wa": "Hola {nombre}, ¿cómo están? Somos una agencia local y ayudamos a "
-          "negocios como el suyo a conseguir más clientes por internet. "
-          "¿Les interesaría que les cuente cómo, sin compromiso?",
-    "email_asunto": "Más clientes para {nombre}",
+    # datos de quien usa el programa (Ajustes → Mis datos)
+    "mi_nombre": "", "mi_empresa": "", "mi_web": "", "mi_telefono": "",
+    "mi_descripcion": "",
+    "wa": "Hola {nombre}, ¿cómo están? Soy {mi_nombre} de {mi_empresa} ({mi_web}). "
+          "{mi_descripcion}. ¿Les interesaría que les cuente cómo podemos ayudarles, "
+          "sin compromiso?",
+    "email_asunto": "Una propuesta para {nombre}",
     "email_cuerpo": "Hola {nombre},\n\n"
-                    "Le escribo de [TU NEGOCIO]. Ayudamos a negocios de la zona a "
-                    "conseguir más clientes por internet (redes, Google, publicidad).\n\n"
+                    "Soy {mi_nombre} de {mi_empresa} ({mi_web}). {mi_descripcion}.\n\n"
                     "Me gustaría mostrarle en pocos minutos, sin compromiso, cómo podríamos "
-                    "ayudarle a {nombre}. ¿Tendría un momento esta semana?\n\n"
-                    "Quedo atento. Saludos,\n[TU NOMBRE]\n[TU TELÉFONO / WHATSAPP]",
+                    "ayudar a {nombre}. ¿Tendría un momento esta semana?\n\n"
+                    "Saludos,\n{mi_nombre}\n{mi_empresa} · {mi_telefono}\n\n"
+                    "Si prefiere no recibir más mensajes, responda «NO».",
     "email_proveedor": "gmail",
     # segundo mensaje (cuando no responden en X días)
     "wa_seg": "Hola {nombre}, le escribí hace unos días. ¿Pudo verlo? "
-              "Con gusto le cuento en 5 minutos. ¡Gracias!",
+              "Con gusto le cuento en 5 minutos. ¡Gracias! — {mi_nombre}, {mi_empresa}",
     "email_seg_asunto": "Re: {nombre}",
     "email_seg_cuerpo": "Hola {nombre},\n\nLe escribo de nuevo por si mi mensaje anterior se "
                         "perdió. ¿Le interesaría conversarlo unos minutos esta semana?\n\n"
-                        "Saludos,\n[TU NOMBRE]",
+                        "Saludos,\n{mi_nombre} · {mi_empresa}",
     "dias_recordatorio": 3,
 }
 

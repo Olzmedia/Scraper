@@ -212,7 +212,8 @@ class Api:
             busqueda = {"fuente": "google_maps", "nichos": nichos,
                         "zoom": c.get("zoom", "14z"),
                         "target_por_nicho": int(c.get("target", 100))}
-        objetivo = c.get("objetivo") or "general"
+        objetivo = {"olz": "servicios", "colabella": "aliados"}.get(
+            c.get("objetivo") or "", c.get("objetivo") or "general")
         busqueda["objetivo"] = objetivo
         if busqueda["fuente"] != "google_maps":
             pass  # destinos / ciudades ya definidos arriba
@@ -253,7 +254,7 @@ class Api:
                            "extraer_redes": bool(c.get("redes", True)),
                            "buscar_en_maps": bool(c.get("buscar_maps", True)),
                            "busqueda_web": bool(c.get("busqueda_web", True)),
-                           "auditar_web": bool(c.get("auditar_web", objetivo == "olz")),
+                           "auditar_web": bool(c.get("auditar_web", objetivo == "servicios")),
                            "timeout_web_seg": 10},
             "salida": {"archivo_excel": pf.ruta_excel(self.perfil),
                        "carpeta_temp": pf.carpeta_temp(self.perfil)},

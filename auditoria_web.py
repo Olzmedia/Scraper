@@ -1,6 +1,6 @@
 """
 ============================================================
- AUDITORÍA WEB  →  oportunidad de venta para OLZ Media
+ AUDITORÍA WEB  →  oportunidad de venta de servicios web/digitales
 ============================================================
 Para cada negocio revisa su sitio (sin navegador, solo HTTP) y detecta
 qué le falta. Con eso calcula:
@@ -187,7 +187,7 @@ async def auditar(cliente, url, categoria="", timeout=12):
 
 
 # ------------------------------------------------------------
-#  puntaje pet-friendly (Colabella)
+#  puntaje pet-friendly (objetivo "aliados")
 # ------------------------------------------------------------
 def puntaje_mascotas(texto):
     """0-10 según la política de mascotas y el entorno del alojamiento."""
@@ -218,12 +218,17 @@ def puntaje_mascotas(texto):
 # ------------------------------------------------------------
 #  paso común a todas las fuentes (antes de guardar el lead)
 # ------------------------------------------------------------
+def normalizar_objetivo(o):
+    """'servicios' | 'aliados' | 'general' (acepta los nombres de la v5.5.0)."""
+    return {"olz": "servicios", "colabella": "aliados"}.get(o or "", o or "general")
+
+
 async def postproceso(datos, cliente, cfg, texto_mascotas=""):
-    """Web activa, auditoría OLZ, puntaje pet-friendly y score final."""
+    """Web activa, auditoría web, puntaje pet-friendly y score final."""
     import scraper_google_maps as motor
     import verificacion
-    objetivo = cfg["busqueda"].get("objetivo", "general")
-    auditar = cfg["extraccion"].get("auditar_web", objetivo == "olz")
+    objetivo = normalizar_objetivo(cfg["busqueda"].get("objetivo"))
+    auditar = cfg["extraccion"].get("auditar_web", objetivo == "servicios")
 
     if auditar and cliente:
         a = await auditar_web(cliente, datos)
@@ -240,9 +245,9 @@ async def postproceso(datos, cliente, cfg, texto_mascotas=""):
 
     base = motor.calcular_score(datos)
     try:
-        if objetivo == "olz":
+        if objetivo == "servicios":
             base += 0.6 * float(datos.get("oportunidad") or 0)
-        elif objetivo == "colabella":
+        elif objetivo == "aliados":
             base += 0.5 * float(datos.get("puntaje_mascotas") or 0)
     except ValueError:
         pass
@@ -257,7 +262,7 @@ async def auditar_web(cliente, datos):
 
 def detalle_mensaje(datos, objetivo):
     """Una frase concreta del negocio para personalizar el mensaje ({detalle})."""
-    if objetivo == "colabella" or datos.get("mascotas"):
+    if objetivo == "aliados" or datos.get("mascotas"):
         m = re.sub(r"^\s*(?:mascotas|pets?)\s*:\s*", "", datos.get("mascotas") or "", flags=re.I)
         m = re.split(r"[.;\n]", m)[0].strip()
         zona = (datos.get("zona") or "").split(",")[0]

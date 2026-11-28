@@ -152,14 +152,18 @@ modo prudente: estos sitios bloquean más rápido que Google Maps.
 
 ---
 
-## Objetivo: clientes OLZ Media o aliados Colabella (v5.5)
+## Objetivo: clientes para tus servicios o aliados pet-friendly (v5.5)
 
 Arriba en Configuración elige el **Objetivo**. Cambia cómo se ordenan los
-leads (score) y qué datos extra se calculan. Recomendado: un **perfil** para
-cada campaña (ej. "OLZ clientes" y "Colabella"), así cada uno guarda sus
-mensajes, leads y seguimiento por separado.
+leads (score) y qué datos extra se calculan.
 
-### Clientes para OLZ Media — auditoría web
+**Mis datos** (Ajustes): cada persona que use el programa escribe su nombre,
+empresa, web, teléfono y qué hace su empresa. Las plantillas los insertan
+solos con {mi_nombre}, {mi_empresa}, {mi_web}, {mi_telefono} y
+{mi_descripcion}. Si falta alguno, el mensaje muestra [tu nombre] para que
+se note antes de enviarlo.
+
+### Clientes para tus servicios — auditoría web
 Con *Auditar webs* activo, cada negocio recibe:
 - **Oportunidad (0-10)**: cuánto necesita tus servicios.
 - **Servicio sugerido**: Página web nueva, Rediseño web, Tienda virtual,
@@ -177,10 +181,10 @@ portales; puedes agregar otros portales (uno por línea). Lee los datos
 estructurados que publican los portales; si falta el teléfono lo busca en
 Maps y si falta la web, en internet.
 
-### Aliados Colabella — puntaje pet-friendly
+### Aliados pet-friendly — puntaje de mascotas
 `Puntaje mascotas` (0-10): admite mascotas, sin cargo extra, perros grandes,
 jardín/zona verde, playa. Destinos predefinidos de República Dominicana y
-plantilla de nichos "Colabella · lugares pet-friendly".
+plantilla de nichos "Lugares pet-friendly (aliados)".
 
 ### 🔍 Probar fuente
 En Booking, Airbnb y Directorios: hace una prueba corta contra el sitio
@@ -198,7 +202,8 @@ Respondió → Aceptó (permiso) → Publicado / Rechazó.
 - El Excel exportado trae una hoja **Seguimiento** con todo esto.
 
 ### Mensajes personalizados
-Ajustes → *Plantillas listas*: Colabella u OLZ Media (con segundo mensaje y
+Ajustes → *Plantillas listas*: invitar a un lugar pet-friendly u ofrecer tus
+servicios según su web (con segundo mensaje y
 línea para darse de baja). Variables: {nombre}, {zona}, {detalle} (frase
 concreta: su política de mascotas o lo que le falta a su web), {servicio},
 {problema_web}, {mascotas}, {web}.

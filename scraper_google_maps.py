@@ -50,7 +50,7 @@ CAMPOS = ["nombre", "categoria", "score", "telefono", "whatsapp",
           "calificacion_fuente", "anuncio", "anfitrion", "superanfitrion",
           "anuncios_anfitrion", "perfil_anfitrion", "coincidencia_maps", "url_fuente",
           "gestor", "origen_contacto",
-          # --- auditoría web (OLZ) y pet-friendly (Colabella) ---
+          # --- auditoría web (servicios) y pet-friendly (aliados) ---
           "oportunidad", "servicio_sugerido", "problemas_web", "web_cms", "web_https",
           "web_movil", "web_seg", "web_anio", "puntaje_mascotas", "detalle"]
 ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
@@ -691,7 +691,7 @@ async def worker_fase2(page, cola, escritor, lock, cliente, cfg):
             datos["sin_web"] = "" if datos["sitio_web"] else "SÍ"
             # verificación de contactos + actividad
             verificacion.enriquecer(datos)
-            # web activa, auditoría OLZ y score según el objetivo
+            # web activa, auditoría web y score según el objetivo
             import auditoria_web
             await auditoria_web.postproceso(datos, cliente, cfg)
             async with lock:
@@ -850,7 +850,7 @@ async def run(cfg):
     lock = asyncio.Lock()
     hacer_web = cfg["extraccion"].get("extraer_email", True) or \
         cfg["extraccion"].get("extraer_redes", True) or \
-        cfg["extraccion"].get("auditar_web", b.get("objetivo") == "olz") or \
+        cfg["extraccion"].get("auditar_web", b.get("objetivo") in ("servicios", "olz")) or \
         cfg["extraccion"].get("busqueda_web", False) or bool(r.get("diagnostico"))
     cliente = httpx.AsyncClient(headers={"User-Agent": USER_AGENT},
                                 verify=False) if hacer_web else None
