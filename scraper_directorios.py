@@ -5,7 +5,7 @@
 Busca negocios en portales de directorio de cada país, además de
 Google Maps. Útil para encontrar empresas que NO aparecen bien en Maps
 (o que tienen ficha en el directorio pero no web propia: clientes ideales
-para OLZ Media).
+para quien vende servicios web).
 
 Cómo funciona (no depende del diseño de cada portal):
   FASE 1  Para cada nicho × ciudad × portal se busca en la web

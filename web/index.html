@@ -327,8 +327,8 @@
     <h2>Configuración de búsqueda</h2>
     <div class="field"><label>Objetivo</label>
       <select id="objetivo" onchange="cambiarObjetivo()">
-        <option value="olz">Clientes para OLZ Media</option>
-        <option value="colabella">Aliados para Colabella (pet-friendly)</option>
+        <option value="servicios">Clientes para mis servicios (web / digital)</option>
+        <option value="aliados">Aliados pet-friendly para mi directorio</option>
         <option value="general">General</option>
       </select></div>
     <div class="field"><label>Fuente</label>
@@ -386,7 +386,7 @@
     <div class="field"><label>Concurrencia</label><input id="conc" value="2"></div>
     <label class="check"><input type="checkbox" id="email" checked> Extraer email</label>
     <label class="check"><input type="checkbox" id="redes" checked> Extraer WhatsApp / redes</label>
-    <label class="check"><input type="checkbox" id="auditarWeb" checked> Auditar webs (oportunidad OLZ)</label>
+    <label class="check"><input type="checkbox" id="auditarWeb" checked> Auditar webs (oportunidad de venta)</label>
     <div class="prudente"><div class="h">Anti-captcha</div>
       <label class="check"><input type="checkbox" id="prudente"> Modo prudente (1 pestaña, lento)</label>
       <label class="check"><input type="checkbox" id="persistente" checked> Sesión persistente</label>
@@ -475,12 +475,20 @@
         <div class="tbtn" id="btnCompacto" onclick="toggleCompacto()" style="display:inline-block;margin-left:8px">⊟ Modo compacto</div>
         <p style="font-size:12px;color:var(--muted);margin-top:12px">Estos colores se guardan para el perfil actual.</p>
       </div>
+      <div class="aj-card"><h3>🪪 Mis datos</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Se usan en los mensajes ({mi_nombre}, {mi_empresa}…). Cada persona que use el programa pone los suyos; se guardan en el perfil.</p>
+        <div class="row"><div class="field"><label>Tu nombre</label><input id="miNombre" oninput="guardarMensajes()" placeholder="ej: Laura Gómez"></div>
+          <div class="field"><label>Empresa</label><input id="miEmpresa" oninput="guardarMensajes()" placeholder="ej: Mi Empresa S.A.S."></div></div>
+        <div class="row"><div class="field"><label>Sitio web</label><input id="miWeb" oninput="guardarMensajes()" placeholder="ej: miempresa.com"></div>
+          <div class="field"><label>Teléfono / WhatsApp</label><input id="miTel" oninput="guardarMensajes()" placeholder="ej: +57 300 000 0000"></div></div>
+        <div class="field"><label>Qué hace tu empresa (una frase)</label><input id="miDesc" oninput="guardarMensajes()" placeholder="ej: diseñamos páginas web y tiendas virtuales para empresas"></div>
+      </div>
       <div class="aj-card"><h3>💬 Plantillas de mensaje</h3>
-        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para el nombre del negocio. También: {zona}, {categoria}, <b>{detalle}</b> (una frase concreta: su política de mascotas o lo que le falta a su web), <b>{servicio}</b> (servicio OLZ sugerido), {problema_web}, {mascotas}, {web}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para el nombre del negocio. También: {zona}, {categoria}, <b>{detalle}</b> (una frase concreta: su política de mascotas o lo que le falta a su web), <b>{servicio}</b> (servicio sugerido según su web). Tus datos: {mi_nombre}, {mi_empresa}, {mi_web}, {mi_telefono}, {mi_descripcion}, {problema_web}, {mascotas}, {web}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
         <div class="lbl2">Plantillas listas</div>
         <div class="row" style="margin-bottom:14px"><select id="msjPreset"><option value="">— elegir —</option>
-          <option value="colabella">Colabella · invitar alojamiento/negocio pet-friendly</option>
-          <option value="olz">OLZ Media · ofrecer servicio según su web</option></select>
+          <option value="aliados">Invitar a un lugar pet-friendly a mi directorio</option>
+          <option value="servicios">Ofrecer mis servicios según lo que le falta a su web</option></select>
           <button class="ib" onclick="aplicarPresetMsj()">Usar</button></div>
         <div class="lbl2">Mensaje de WhatsApp</div>
         <textarea id="msjWa" style="min-height:70px;margin-bottom:14px" oninput="guardarMensajes()"></textarea>
@@ -521,7 +529,7 @@
 <div class="modal hide" id="modalPermiso"><div class="box">
   <div class="bar">lead@scraper — registrar permiso</div>
   <div class="in"><h4>✓ <span id="permNombre"></span> aceptó</h4>
-    <p>Queda guardado con fecha y hora: es tu respaldo de que el negocio autorizó aparecer (Ley 172-13 / 1581).</p>
+    <p>Queda guardado con fecha y hora: es tu respaldo de que el negocio autorizó aparecer (ley de protección de datos de tu país).</p>
     <input type="hidden" id="permUrl">
     <div class="field"><label>Canal</label><select id="permCanal"><option>WhatsApp</option><option>Correo</option><option>Llamada</option><option>Presencial</option><option>Formulario web</option></select></div>
     <div class="field"><label>Quién autorizó (nombre y cargo)</label><input id="permPersona" placeholder="ej: Ana Pérez, gerente"></div>
@@ -664,10 +672,11 @@ function ponerZonas(sumar){const k=document.getElementById('presetZonas').value;
 function ponerDestinos(){const k=document.getElementById('presetDestinos').value;if(k)document.getElementById('destinos').value=DESTINOS_PRESET[k].join('\n');}
 function ponerPais(){const k=document.getElementById('presetPais').value;if(!k)return;
   document.getElementById('ciudades').value=PAISES[k].c.join('\n');document.getElementById('portales').value=PAISES[k].p.join('\n');}
+function objetivoDe(v){return {olz:'servicios',colabella:'aliados'}[v]||v||'servicios';}
 function cambiarObjetivo(){const o=document.getElementById('objetivo').value;
-  document.getElementById('auditarWeb').checked=o==='olz';
+  document.getElementById('auditarWeb').checked=o==='servicios';
   const f=document.getElementById('fuente');
-  if(o==='colabella'&&f.value==='directorios'){f.value='booking';cambiarFuente();}
+  if(o==='aliados'&&f.value==='directorios'){f.value='booking';cambiarFuente();}
   render();}
 async function probarFuente(){const r=await api().probar_fuente(leerConfig());
   if(r&&r.error){alert(r.error);return;}irSeccion('registro');}
@@ -691,8 +700,8 @@ function aplicarConfig(c){c=c||{};
   document.getElementById('prudente').checked=!!c.modo_prudente;document.getElementById('persistente').checked=c.sesion_persistente!==false;
   document.getElementById('modoprueba').checked=!!c.modo_prueba;
   document.getElementById('fuente').value=c.fuente||'google_maps';
-  document.getElementById('objetivo').value=c.objetivo||'olz';
-  document.getElementById('auditarWeb').checked=c.auditar_web!==undefined?!!c.auditar_web:(c.objetivo||'olz')==='olz';
+  document.getElementById('objetivo').value=objetivoDe(c.objetivo);
+  document.getElementById('auditarWeb').checked=c.auditar_web!==undefined?!!c.auditar_web:objetivoDe(c.objetivo)==='servicios';
   document.getElementById('ciudades').value=c.ciudades_txt!==undefined?c.ciudades_txt:PAISES['Colombia'].c.join('\n');
   document.getElementById('portales').value=c.portales_txt!==undefined?c.portales_txt:PAISES['Colombia'].p.join('\n');
   document.getElementById('destinos').value=c.destinos_txt!==undefined?c.destinos_txt:"Santo Domingo, República Dominicana";
@@ -790,38 +799,49 @@ async function cargarMensajes(){try{mensajes=await api().mensajes_get();}catch(e
     document.getElementById('msjCuerpo').value=mensajes.email_cuerpo||'';
     document.getElementById('msjProveedor').value=mensajes.email_proveedor||'gmail';
     document.getElementById('msjWaSeg').value=mensajes.wa_seg||'';document.getElementById('msjAsuntoSeg').value=mensajes.email_seg_asunto||'';
-    document.getElementById('msjCuerpoSeg').value=mensajes.email_seg_cuerpo||'';document.getElementById('diasRec').value=mensajes.dias_recordatorio||3;}}
+    document.getElementById('msjCuerpoSeg').value=mensajes.email_seg_cuerpo||'';document.getElementById('diasRec').value=mensajes.dias_recordatorio||3;
+    document.getElementById('miNombre').value=mensajes.mi_nombre||'';document.getElementById('miEmpresa').value=mensajes.mi_empresa||'';
+    document.getElementById('miWeb').value=mensajes.mi_web||'';document.getElementById('miTel').value=mensajes.mi_telefono||'';
+    document.getElementById('miDesc').value=mensajes.mi_descripcion||'';}}
 async function guardarMensajes(){mensajes={wa:document.getElementById('msjWa').value,
     email_asunto:document.getElementById('msjAsunto').value,email_cuerpo:document.getElementById('msjCuerpo').value,
     email_proveedor:document.getElementById('msjProveedor').value,
     wa_seg:document.getElementById('msjWaSeg').value,email_seg_asunto:document.getElementById('msjAsuntoSeg').value,
-    email_seg_cuerpo:document.getElementById('msjCuerpoSeg').value,dias_recordatorio:parseFloat(document.getElementById('diasRec').value)||3};
+    email_seg_cuerpo:document.getElementById('msjCuerpoSeg').value,dias_recordatorio:parseFloat(document.getElementById('diasRec').value)||3,
+    mi_nombre:document.getElementById('miNombre').value.trim(),mi_empresa:document.getElementById('miEmpresa').value.trim(),
+    mi_web:document.getElementById('miWeb').value.trim(),mi_telefono:document.getElementById('miTel').value.trim(),
+    mi_descripcion:document.getElementById('miDesc').value.trim().replace(/\.$/,'')};
   await api().mensajes_set(mensajes);const m=document.getElementById('msjMsg');if(m){m.textContent='✓ Guardado';setTimeout(()=>m.textContent='',1500);}render();}
 const PRESET_MSJ={
- colabella:{wa:"Hola {nombre} 👋, {detalle}. Soy [TU NOMBRE] de Colabella Pet Club (colabellapetclub.com), el club de beneficios para familias con mascotas en RD. Estamos armando una sección de lugares pet-friendly para nuestros miembros y nos encantaría incluirlos, sin costo. Solo los publicamos si nos dan su permiso. ¿Le cuento cómo funciona?",
-  as:"{nombre} en la guía pet-friendly de Colabella",
-  cu:"Hola {nombre},\n\n{detalle}, por eso le escribo. Soy [TU NOMBRE] de Colabella Pet Club (colabellapetclub.com), el club de beneficios para familias con mascotas en República Dominicana.\n\nEstamos creando una sección de lugares pet-friendly para nuestros miembros y nos gustaría incluirlos, sin costo. Si además quieren ofrecer un beneficio a los miembros (un descuento o detalle), lo destacamos como aliado.\n\nSolo publicamos su información con su autorización. ¿Le interesa? Puede responder este correo o registrarse en colabellapetclub.com.\n\nSaludos,\n[TU NOMBRE]\nColabella Pet Club\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
-  wa2:"Hola {nombre}, le escribí hace unos días sobre incluirlos en la guía pet-friendly de Colabella (sin costo). ¿Pudo verlo? Si prefiere que no, me dice y no insisto 🙂",
-  as2:"Re: {nombre} en la guía pet-friendly de Colabella",
-  cu2:"Hola {nombre},\n\nLe escribo de nuevo por si mi correo anterior se perdió: nos gustaría incluirlos, sin costo, en la sección pet-friendly de Colabella Pet Club.\n\n¿Les interesa? Con una respuesta corta basta.\n\nGracias,\n[TU NOMBRE]\n\nSi prefiere no recibir más mensajes, responda «NO»."},
- olz:{wa:"Hola {nombre} 👋, {detalle}. Soy [TU NOMBRE] de OLZ Media (olzmedia.com): diseñamos, desarrollamos y mantenemos páginas web, tiendas virtuales y chatbots con IA para empresas. Para ustedes lo que más impacto tendría es: {servicio}. ¿Le comparto una propuesta corta, sin compromiso?",
+ aliados:{wa:"Hola {nombre} 👋, {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}. Estamos armando una sección de lugares pet-friendly y nos encantaría incluirlos, sin costo. Solo los publicamos si nos dan su permiso. ¿Le cuento cómo funciona?",
+  as:"{nombre} en nuestra guía pet-friendly",
+  cu:"Hola {nombre},\n\nLe escribo porque {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}.\n\nEstamos creando una sección de lugares pet-friendly y nos gustaría incluirlos, sin costo. Si además quieren ofrecer un beneficio especial (un descuento o detalle), lo destacamos.\n\nSolo publicamos su información con su autorización. ¿Le interesa? Basta con responder este correo.\n\nSaludos,\n{mi_nombre}\n{mi_empresa} · {mi_telefono}\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
+  wa2:"Hola {nombre}, le escribí hace unos días sobre incluirlos en nuestra guía pet-friendly (sin costo). ¿Pudo verlo? Si prefiere que no, me dice y no insisto 🙂 — {mi_nombre}, {mi_empresa}",
+  as2:"Re: {nombre} en nuestra guía pet-friendly",
+  cu2:"Hola {nombre},\n\nLe escribo de nuevo por si mi correo anterior se perdió: nos gustaría incluirlos, sin costo, en nuestra sección de lugares pet-friendly.\n\n¿Les interesa? Con una respuesta corta basta.\n\nGracias,\n{mi_nombre} · {mi_empresa}\n\nSi prefiere no recibir más mensajes, responda «NO»."},
+ servicios:{wa:"Hola {nombre} 👋, {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}. Para ustedes lo que más impacto tendría es: {servicio}. ¿Le comparto una propuesta corta, sin compromiso?",
   as:"{nombre}: {servicio}",
-  cu:"Hola {nombre},\n\n{detalle}. Soy [TU NOMBRE] de OLZ Media (olzmedia.com); trabajamos con empresas de Colombia, Panamá, Venezuela y España en páginas web, tiendas virtuales, servidores y automatizaciones con IA.\n\nPara {nombre} recomendaríamos empezar por: {servicio}. El código y las cuentas quedan a su nombre.\n\n¿Tendría 15 minutos esta semana para mostrarle una propuesta? Sin compromiso.\n\nSaludos,\n[TU NOMBRE]\nOLZ Media · olzmedia.com\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
-  wa2:"Hola {nombre}, le escribí hace unos días sobre {servicio}. ¿Le comparto la propuesta? Si no es el momento, me dice y no insisto 🙂",
+  cu:"Hola {nombre},\n\nLe escribo porque {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}.\n\nPara {nombre} recomendaríamos empezar por: {servicio}.\n\n¿Tendría 15 minutos esta semana para mostrarle una propuesta? Sin compromiso.\n\nSaludos,\n{mi_nombre}\n{mi_empresa} · {mi_telefono}\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
+  wa2:"Hola {nombre}, le escribí hace unos días sobre {servicio}. ¿Le comparto la propuesta? Si no es el momento, me dice y no insisto 🙂 — {mi_nombre}, {mi_empresa}",
   as2:"Re: {nombre}: {servicio}",
-  cu2:"Hola {nombre},\n\nRetomo mi mensaje anterior por si se perdió. Revisamos su presencia en internet y creemos que {servicio} les traería más clientes.\n\n¿Le envío la propuesta?\n\nSaludos,\n[TU NOMBRE] · OLZ Media\n\nSi prefiere no recibir más mensajes, responda «NO»."}};
+  cu2:"Hola {nombre},\n\nRetomo mi mensaje anterior por si se perdió. Revisamos su presencia en internet y creemos que {servicio} les traería más clientes.\n\n¿Le envío la propuesta?\n\nSaludos,\n{mi_nombre} · {mi_empresa}\n\nSi prefiere no recibir más mensajes, responda «NO»."}};
 function aplicarPresetMsj(){const k=document.getElementById('msjPreset').value;const p=PRESET_MSJ[k];if(!p)return;
   if((document.getElementById('msjWa').value||'').trim()&&!confirm('Esto reemplaza tus mensajes actuales. ¿Continuar?'))return;
   document.getElementById('msjWa').value=p.wa;document.getElementById('msjAsunto').value=p.as;document.getElementById('msjCuerpo').value=p.cu;
   document.getElementById('msjWaSeg').value=p.wa2;document.getElementById('msjAsuntoSeg').value=p.as2;document.getElementById('msjCuerpoSeg').value=p.cu2;
   guardarMensajes();}
 function rellenar(txt,l){const obj=document.getElementById('objetivo').value;
-  const det=l.detalle||(obj==='colabella'?'vimos que reciben huéspedes con mascotas':'estuvimos revisando su presencia en internet');
+  const det=l.detalle||(obj==='aliados'?'vimos que reciben huéspedes con mascotas':'estuvimos revisando su presencia en internet');
+  const m=mensajes||{},yo=(k,ph)=>m[k]||ph;
   const zona=(l.zona||'').split(',')[0];
   return (txt||'').replace(/\{nombre\}/g,l.nombre||'').replace(/\{zona\}/g,zona).replace(/\{categoria\}/g,l.categoria||'')
     .replace(/\{detalle\}/g,det).replace(/\{servicio\}/g,l.servicio_sugerido||'una página web profesional')
     .replace(/\{problema_web\}/g,(l.problemas_web||'').split(';')[0]).replace(/\{mascotas\}/g,l.mascotas||'aceptan mascotas')
-    .replace(/\{web\}/g,l.sitio_web||'');}
+    .replace(/\{web\}/g,l.sitio_web||'')
+    .replace(/\{mi_nombre\}/g,yo('mi_nombre','[tu nombre]')).replace(/\{mi_empresa\}/g,yo('mi_empresa','[tu empresa]'))
+    .replace(/\{mi_web\}/g,m.mi_web||'').replace(/\{mi_telefono\}/g,m.mi_telefono||'')
+    .replace(/\{mi_descripcion\}/g,yo('mi_descripcion','[qué hace tu empresa]'))
+    .replace(/\s*\(\s*\)/g,'').replace(/ · (?=\n|$)/g,'').replace(/\.\./g,'.');}
 function urlCorreo(to,su,body){const prov=(mensajes.email_proveedor||'gmail');
   const s=encodeURIComponent(su),b=encodeURIComponent(body),t=encodeURIComponent(to);
   if(prov==='gmail')return `https://mail.google.com/mail/?view=cm&fs=1&to=${t}&su=${s}&body=${b}`;
@@ -873,7 +893,7 @@ function guardarPermiso(){const u=document.getElementById('permUrl').value;
   setEtapa(u,'acepto',{permiso});cerrarPermiso();}
 function extraLead(l){let h='';
   if(l.servicio_sugerido){const o=parseFloat(l.oportunidad||0);const c=o>=6?'b-bad':o>=3?'b-warn':'b-ok';
-    h+=`<span class="bdg ${c}" title="${esc(l.problemas_web||'')}">OLZ ${o.toFixed(1)} · ${esc(l.servicio_sugerido)}</span> `;}
+    h+=`<span class="bdg ${c}" title="${esc(l.problemas_web||'')}">oport. ${o.toFixed(1)} · ${esc(l.servicio_sugerido)}</span> `;}
   if(l.puntaje_mascotas){h+=`<span class="bdg b-ok" title="${esc(l.mascotas||'')}">🐾 ${esc(l.puntaje_mascotas)}/10</span>`;}
   return h?`<div class="extra">${h}</div>`:'';}
 
@@ -882,7 +902,7 @@ function marcar(u){if(contactados.has(u))contactados.delete(u);else contactados.
 
 /* ===== HOJA EDITABLE ===== */
 let hojaState={ediciones:{},columnas:[],eliminados:[]};
-const HOJA_COLS=[['nombre','Nombre'],['categoria','Categoría'],['score','Score'],['telefono','Teléfono'],['whatsapp','WhatsApp'],['email','Email'],['sitio_web','Sitio web'],['direccion','Dirección'],['zona','Zona'],['servicio_sugerido','Servicio OLZ'],['oportunidad','Oportunidad'],['problemas_web','Problemas web'],['puntaje_mascotas','Pet-friendly'],['fuente','Fuente']];
+const HOJA_COLS=[['nombre','Nombre'],['categoria','Categoría'],['score','Score'],['telefono','Teléfono'],['whatsapp','WhatsApp'],['email','Email'],['sitio_web','Sitio web'],['direccion','Dirección'],['zona','Zona'],['servicio_sugerido','Servicio sugerido'],['oportunidad','Oportunidad'],['problemas_web','Problemas web'],['puntaje_mascotas','Pet-friendly'],['fuente','Fuente']];
 let hojaTimer=null;
 async function cargarHoja(){try{hojaState=await api().hoja_get();}catch(e){hojaState={ediciones:{},columnas:[],eliminados:[]};}}
 function guardarHojaDeb(){document.getElementById('hojaMsg').textContent='Guardando…';

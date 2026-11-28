@@ -4,7 +4,7 @@ Cada categoría es una lista de líneas (nicho | sinónimos).
 """
 
 PLANTILLAS = {
-    "Colabella · lugares pet-friendly": [
+    "Lugares pet-friendly (aliados)": [
         "hotel pet friendly | hotel que acepta mascotas | hotel que admite perros",
         "villa pet friendly | villa que acepta mascotas | casa vacacional con mascotas",
         "aparta-hotel pet friendly | apartamento que acepta mascotas | aparthotel con mascotas",
@@ -18,7 +18,7 @@ PLANTILLAS = {
         "guardería canina | hotel para mascotas | pensión canina",
         "adiestramiento canino | entrenamiento de perros | escuela canina",
     ],
-    "OLZ Media · clientes de alto valor": [
+    "Clientes para servicios web · alto valor": [
         "clínica | centro médico | clínica estética | cirujano plástico",
         "odontología | clínica dental | ortodoncia | implantes dentales",
         "abogados | bufete de abogados | firma de abogados | abogado laboral",
