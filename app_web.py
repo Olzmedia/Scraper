@@ -219,6 +219,8 @@ class Api:
         objetivo = {"olz": "servicios", "colabella": "aliados"}.get(
             c.get("objetivo") or "", c.get("objetivo") or "general")
         busqueda["objetivo"] = objetivo
+        if c.get("pais_tel"):
+            busqueda["pais"] = c["pais_tel"]   # si no, se deduce de zonas/ciudades
         if busqueda["fuente"] != "google_maps":
             pass  # destinos / ciudades ya definidos arriba
         elif c.get("usar_grilla"):
@@ -397,6 +399,12 @@ class Api:
         except Exception:
             pass
         return {"ok": True}
+
+    # ---------- países (para la lista "País de los números sin código") ----------
+    def paises(self):
+        import telefonos
+        return sorted(([iso, n, telefonos.bandera(iso)] for iso, n in
+                       telefonos.NOMBRE_PAIS.items()), key=lambda x: x[1])
 
     # ---------- seguimiento por etapas ----------
     def seguimiento_get(self):

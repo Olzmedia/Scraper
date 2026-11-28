@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Lead Scraper</title>
 <style>
+  /* banderas: Windows no dibuja los emojis de bandera; esta fuente (Twemoji) sí */
+  @font-face{font-family:'Twemoji Country Flags';unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F;font-display:swap;src:url('TwemojiCountryFlags.woff2') format('woff2')}
   @font-face{font-family:'Inter';font-weight:400;font-display:swap;src:url('inter-latin-400-normal.woff2') format('woff2')}
   @font-face{font-family:'Inter';font-weight:500;font-display:swap;src:url('inter-latin-500-normal.woff2') format('woff2')}
   @font-face{font-family:'Inter';font-weight:600;font-display:swap;src:url('inter-latin-600-normal.woff2') format('woff2')}
@@ -267,6 +269,8 @@
   .card h3::before,.aj-card h3::before{content:"// ";color:var(--faint);font-weight:400}
   .sw{border-radius:6px}.bgsw{border-radius:6px}.tbtn{border-radius:6px}
   .bdg-src{border:1px solid var(--border);color:var(--muted);background:transparent}
+  #paisTel{font-family:'Twemoji Country Flags','Inter',sans-serif}
+  .flag{font-family:'Twemoji Country Flags',sans-serif;font-size:14px;margin-right:4px;vertical-align:-1px}
   select.etapa{width:auto;font-family:var(--mono);font-size:11px;padding:5px 8px;border-radius:4px}
   select.e-contactado,select.e-seguimiento{border-color:rgba(0,212,212,.4);color:var(--cyan)}
   select.e-respondio{border-color:rgba(246,194,0,.45);color:var(--brand)}
@@ -339,6 +343,8 @@
         <option value="booking">Booking · alojamientos pet-friendly</option>
         <option value="airbnb">Airbnb · alojamientos pet-friendly</option>
       </select></div>
+    <div class="field"><label>País de los números sin código</label>
+      <select id="paisTel"><option value="">Automático (según zonas / ciudades)</option></select></div>
     <div id="bloqueAloj" class="off">
       <div class="field"><label>Destinos (uno por línea)</label>
         <div class="row" style="margin-bottom:6px"><select id="presetDestinos"><option value="">— destinos predefinidos —</option></select>
@@ -603,7 +609,7 @@ async function quitarFoto(){await api().quitar_foto();pintarAvatar('');}
 /* ---- init ---- */
 async function init(){
  try{
-  initSwatches();initPresets();
+  initSwatches();initPresets();initPaises();
   app.appendChild(document.getElementById('modalPermiso'));  // hereda los colores del tema
   try{if(localStorage.getItem('compacto')==='1'){app.classList.add('compacto');document.getElementById('btnCompacto').classList.add('on');}}catch(e){}
   try{if(localStorage.getItem('nav_hidden')==='1')app.classList.add('nav-hidden');
@@ -661,14 +667,20 @@ function leerConfig(){return{
   ciudades_txt:document.getElementById('ciudades').value,portales_txt:document.getElementById('portales').value,
   red_ig:document.getElementById('redIg').checked,red_fb:document.getElementById('redFb').checked,
   subdividir:document.getElementById('subdividir').checked,buscar_decisor:document.getElementById('buscarDecisor').checked,
-  buscar_vacantes:document.getElementById('buscarVacantes').checked};}
+  buscar_vacantes:document.getElementById('buscarVacantes').checked,pais_tel:document.getElementById('paisTel').value};}
 /* ===== presets de zonas, destinos y países ===== */
 const ZONAS_PRESET={
  "República Dominicana":["Santo Domingo Centro, 18.4861, -69.9312","Santo Domingo Este, 18.4880, -69.8570","Santiago, 19.4517, -70.6970","Punta Cana, 18.5601, -68.3725","Puerto Plata, 19.7934, -70.6884","La Romana, 18.4273, -68.9728","Las Terrenas, 19.3170, -69.5436"],
  "Colombia":["Bogotá, 4.7110, -74.0721","Medellín, 6.2442, -75.5812","Cali, 3.4516, -76.5320","Barranquilla, 10.9685, -74.7813","Cartagena, 10.3910, -75.4794","Bucaramanga, 7.1193, -73.1227","Ibagué, 4.4389, -75.2322"],
  "Panamá":["Ciudad de Panamá, 8.9824, -79.5199","San Miguelito, 9.0333, -79.5000","David, 8.4273, -82.4309","Colón, 9.3592, -79.9014"],
  "Venezuela":["Caracas, 10.4806, -66.9036","Maracaibo, 10.6427, -71.6125","Valencia, 10.1620, -68.0077","Barquisimeto, 10.0678, -69.3474"],
- "España":["Madrid, 40.4168, -3.7038","Barcelona, 41.3874, 2.1686","Valencia, 39.4699, -0.3763","Sevilla, 37.3891, -5.9845","Málaga, 36.7213, -4.4214"]};
+ "España":["Madrid, 40.4168, -3.7038","Barcelona, 41.3874, 2.1686","Valencia, 39.4699, -0.3763","Sevilla, 37.3891, -5.9845","Málaga, 36.7213, -4.4214"],
+ "Europa (capitales)":["Madrid, 40.4168, -3.7038","Lisboa, 38.7223, -9.1393","París, 48.8566, 2.3522","Roma, 41.9028, 12.4964","Berlín, 52.5200, 13.4050","Londres, 51.5072, -0.1276","Dublín, 53.3498, -6.2603","Ámsterdam, 52.3676, 4.9041","Bruselas, 50.8503, 4.3517","Viena, 48.2082, 16.3738","Zúrich, 47.3769, 8.5417","Varsovia, 52.2297, 21.0122","Praga, 50.0755, 14.4378","Atenas, 37.9838, 23.7275"],
+ "Portugal":["Lisboa, 38.7223, -9.1393","Oporto, 41.1579, -8.6291","Braga, 41.5454, -8.4265","Faro, 37.0194, -7.9304"],
+ "Francia":["París, 48.8566, 2.3522","Lyon, 45.7640, 4.8357","Marsella, 43.2965, 5.3698","Toulouse, 43.6047, 1.4442","Niza, 43.7102, 7.2620"],
+ "Italia":["Roma, 41.9028, 12.4964","Milán, 45.4642, 9.1900","Nápoles, 40.8518, 14.2681","Turín, 45.0703, 7.6869","Florencia, 43.7696, 11.2558"],
+ "Alemania":["Berlín, 52.5200, 13.4050","Múnich, 48.1351, 11.5820","Hamburgo, 53.5511, 9.9937","Frankfurt, 50.1109, 8.6821","Colonia, 50.9375, 6.9603"],
+ "Reino Unido e Irlanda":["Londres, 51.5072, -0.1276","Manchester, 53.4808, -2.2426","Birmingham, 52.4862, -1.8904","Edimburgo, 55.9533, -3.1883","Dublín, 53.3498, -6.2603"]};
 const DESTINOS_PRESET={
  "República Dominicana (principales)":["Santo Domingo, República Dominicana","Punta Cana, República Dominicana","Santiago de los Caballeros, República Dominicana","Puerto Plata, República Dominicana","Samaná, República Dominicana","Las Terrenas, República Dominicana","La Romana, República Dominicana","Jarabacoa, República Dominicana"],
  "Santo Domingo":["Santo Domingo, República Dominicana"],
@@ -677,7 +689,19 @@ const PAISES={"Colombia":{c:["Bogotá, Colombia","Medellín, Colombia","Cali, Co
  "Panamá":{c:["Ciudad de Panamá, Panamá","David, Panamá"],p:["paginasamarillas.com.pa"]},
  "República Dominicana":{c:["Santo Domingo, República Dominicana","Santiago, República Dominicana","Punta Cana, República Dominicana"],p:["paginasamarillas.com.do"]},
  "España":{c:["Madrid, España","Barcelona, España","Valencia, España"],p:["paginasamarillas.es","cylex-espana.es"]},
- "Venezuela":{c:["Caracas, Venezuela","Maracaibo, Venezuela","Valencia, Venezuela"],p:["cylex.com.ve","guiavenezuela.com.ve"]}};
+ "Venezuela":{c:["Caracas, Venezuela","Maracaibo, Venezuela","Valencia, Venezuela"],p:["cylex.com.ve","guiavenezuela.com.ve"]},
+ "Portugal":{c:["Lisboa, Portugal","Oporto, Portugal"],p:["pai.pt"]},
+ "Francia":{c:["París, Francia","Lyon, Francia","Marsella, Francia"],p:["pagesjaunes.fr"]},
+ "Italia":{c:["Roma, Italia","Milán, Italia","Nápoles, Italia"],p:["paginegialle.it"]},
+ "Alemania":{c:["Berlín, Alemania","Múnich, Alemania","Hamburgo, Alemania"],p:["gelbeseiten.de"]},
+ "Reino Unido":{c:["Londres, Reino Unido","Manchester, Reino Unido"],p:["yell.com"]},
+ "Irlanda":{c:["Dublín, Irlanda","Cork, Irlanda"],p:["goldenpages.ie"]},
+ "Bélgica":{c:["Bruselas, Bélgica","Amberes, Bélgica"],p:["goudengids.be"]},
+ "Países Bajos":{c:["Ámsterdam, Países Bajos","Róterdam, Países Bajos"],p:["detelefoongids.nl"]}};
+let PAIS_TEL_GUARDADO='';
+async function initPaises(){try{const l=await api().paises();const s=document.getElementById('paisTel');
+  (l||[]).forEach(([iso,n,f])=>{PAISES_TEL[iso]=n;const o=document.createElement('option');o.value=iso;o.textContent=`${f} ${n} (${iso})`;s.appendChild(o);});
+  s.value=PAIS_TEL_GUARDADO;render();}catch(e){}}
 function initPresets(){const f=(id,obj)=>{const s=document.getElementById(id);Object.keys(obj).forEach(k=>{const o=document.createElement('option');o.textContent=k;s.appendChild(o);});};
   f('presetZonas',ZONAS_PRESET);f('presetDestinos',DESTINOS_PRESET);f('presetPais',PAISES);}
 function ponerZonas(sumar){const k=document.getElementById('presetZonas').value;if(!k)return;const t=document.getElementById('zonas');
@@ -716,6 +740,7 @@ function aplicarConfig(c){c=c||{};
   document.getElementById('modoprueba').checked=!!c.modo_prueba;
   document.getElementById('fuente').value=c.fuente||'google_maps';
   document.getElementById('objetivo').value=objetivoDe(c.objetivo);
+  PAIS_TEL_GUARDADO=c.pais_tel||'';const pt=document.getElementById('paisTel');if(pt)pt.value=PAIS_TEL_GUARDADO;
   document.getElementById('redIg').checked=c.red_ig!==false;document.getElementById('redFb').checked=c.red_fb!==false;
   document.getElementById('subdividir').checked=c.subdividir!==false;document.getElementById('buscarVacantes').checked=!!c.buscar_vacantes;
   document.getElementById('buscarDecisor').checked=c.buscar_decisor!==undefined?!!c.buscar_decisor:objetivoDe(c.objetivo)==='servicios';
@@ -778,8 +803,16 @@ function refrescarNichos(){const sel=document.getElementById('fNicho');const a=s
 function togglePill(id){pills[id]=!pills[id];document.getElementById(id).classList.toggle('on',pills[id]);render();}
 function ordenar(c){if(orden.campo===c)orden.desc=!orden.desc;else{orden.campo=c;orden.desc=true;}render();}
 function esc(s){return(s||'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function tel(n){return n?`<a class="link" href="tel:${esc(n)}">${esc(n)}</a>`:'—';}
-function waC(n){if(!n)return'—';const d=n.replace(/[^\d]/g,'');return `<a class="link" href="https://wa.me/${d}" target="_blank">${esc(n)}</a>`;}
+/* respaldo para leads de versiones anteriores (sin pais_tel): por el código +NN */
+const CODIGOS_TEL={'1809':'DO','1829':'DO','1849':'DO','1787':'PR','1939':'PR','1':'US','7':'RU','20':'EG','27':'ZA','30':'GR','31':'NL','32':'BE','33':'FR','34':'ES','36':'HU','39':'IT','40':'RO','41':'CH','43':'AT','44':'GB','45':'DK','46':'SE','47':'NO','48':'PL','49':'DE','51':'PE','52':'MX','53':'CU','54':'AR','55':'BR','56':'CL','57':'CO','58':'VE','351':'PT','352':'LU','353':'IE','354':'IS','356':'MT','357':'CY','358':'FI','359':'BG','370':'LT','371':'LV','372':'EE','380':'UA','385':'HR','386':'SI','420':'CZ','421':'SK','502':'GT','503':'SV','504':'HN','505':'NI','506':'CR','507':'PA','591':'BO','593':'EC','595':'PY','598':'UY','90':'TR'};
+function isoDeNumero(n){const d=(n||'').trim();if(!d.startsWith('+'))return'';const x=d.replace(/[^\d]/g,'');
+  for(const k of [4,3,2,1]){const c=CODIGOS_TEL[x.slice(0,k)];if(c)return c;}return'';}
+function bandera(iso,n){iso=(iso||isoDeNumero(n)).toUpperCase();if(!/^[A-Z]{2}$/.test(iso))return'';
+  const f=String.fromCodePoint(...[...iso].map(c=>0x1F1E6+c.charCodeAt(0)-65));
+  return `<span class="flag" title="${esc((PAISES_TEL[iso]||iso))}">${f}</span>`;}
+let PAISES_TEL={};
+function tel(n,iso){return n?`${bandera(iso,n)}<a class="link" href="tel:${esc(n.replace(/\s/g,''))}">${esc(n)}</a>`:'—';}
+function waC(n,iso){if(!n)return'—';const d=n.replace(/[^\d]/g,'');return `${bandera(iso,n)}<a class="link" href="https://wa.me/${d}" target="_blank">${esc(n)}</a>`;}
 function mailc(l){if(!l.email)return'—';const b=l.email_estado==='válido'?'b-ok':l.email_estado==='sin_mx'?'b-bad':'b-warn';
   return `<a class="link" href="mailto:${esc(l.email.split(';')[0])}">${esc(l.email.split(';')[0])}</a> <span class="bdg ${b}">${esc(l.email_estado||'?')}</span>`;}
 function webc(l){if(l.sin_web)return '<span class="bdg b-warn">sin web</span>';
@@ -802,7 +835,7 @@ function render(){const q=document.getElementById('buscar').value.toLowerCase();
   document.getElementById('tbody').innerHTML=visibles.map(l=>{const sc=parseFloat(l.score||0);const cls=sc>=5?'s-hi':sc>=3?'s-md':'s-lo';const et=etapa(l.url_maps);const done=(et==='publicado'||et==='rechazo')?'done':et==='acepto'?'ok-row':'';
     return `<tr class="${done}"><td><span class="score ${cls}">${l.score||0}</span></td>
       <td><div class="name">${esc(l.nombre)}</div><div class="cat">${l.fuente?`<span class="bdg bdg-src">${esc(l.fuente)}</span> `:''}${esc(l.categoria)}${l.mascotas?` · 🐾 ${esc(l.mascotas.slice(0,60))}`:''}${l.gestor&&l.gestor!=='Particular'?` · gestor: ${esc(l.gestor)}`:''}${l.origen_contacto?` · vía ${esc(l.origen_contacto)}`:''}</div>${extraLead(l)}</td>
-      <td>${tel(l.telefono)}</td><td>${waC(l.whatsapp)}</td><td>${mailc(l)}</td><td>${webc(l)}</td>
+      <td>${tel(l.telefono,l.pais_tel)}</td><td>${waC(l.whatsapp,l.pais_tel)}</td><td>${mailc(l)}</td><td>${webc(l)}</td>
       <td>${actc(l.actividad)}</td><td>${esc(l.zona)}</td>
       <td>${contactoBtns(l)}</td>
       <td>${selEtapa(l)}</td></tr>`;}).join('');

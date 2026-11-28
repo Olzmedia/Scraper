@@ -5,3 +5,4 @@ httpx==0.27.0
 dnspython==2.6.1
 pywebview==5.1
 pythonnet==3.0.3
+phonenumbers==9.0.44
