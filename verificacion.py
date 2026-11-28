@@ -68,6 +68,11 @@ def verificar_whatsapp(numero):
         d = d[2:]
     if len(d) == 10 and d.startswith("3"):
         return "válido"
+    # República Dominicana: +1 809 / 829 / 849
+    if len(d) == 11 and d.startswith("1"):
+        d = d[1:]
+    if len(d) == 10 and d[:3] in ("809", "829", "849"):
+        return "válido"
     return "revisar"
 
 

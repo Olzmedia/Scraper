@@ -36,6 +36,7 @@ Funciones de captación:
 | `app_web.py` | La aplicación (dashboard) — **entrada principal** |
 | `web/index.html` | La interfaz visual (HTML/CSS/JS) |
 | `scraper_google_maps.py` | Motor de scraping |
+| `alojamientos.py`, `scraper_booking.py`, `scraper_airbnb.py`, `busqueda_web.py` | Fuentes Booking / Airbnb + contactos vía Maps |
 | `verificacion.py` | Verificación y enriquecimiento de leads |
 | `version.py` | Número de versión (una sola fuente) |
 | `LeadScraper.spec` | Receta de compilación PyInstaller |
@@ -95,9 +96,62 @@ python app_web.py
 
 ---
 
+## Fuentes de alojamiento: Booking y Airbnb (pet-friendly)
+
+En **Configuración → Fuente** elige *Booking* o *Airbnb*, escribe los
+**destinos** (uno por línea, ej. `Santo Domingo, República Dominicana`) y pulsa
+**Iniciar**. Está pensado para armar la lista de alojamientos que aceptan
+mascotas y **contactar a los dueños para pedirles permiso** antes de
+publicarlos como aliados.
+
+Cómo consigue los contactos (Booking y Airbnb no los publican):
+
+1. **Booking / Airbnb** → lista de alojamientos con el filtro de mascotas,
+   tipo, política de mascotas, estrellas, calificación y coordenadas.
+2. **Google Maps** → busca el mismo negocio (por nombre + ubicación) y toma
+   teléfono, WhatsApp y web. Solo acepta la ficha si el nombre coincide.
+3. **Gestor (Booking)** → si la ficha dice "Gestionado por …" o trae el
+   nombre de la empresa, y el alojamiento no aparece en Maps, se busca la
+   empresa gestora (útil para apartamentos de administradoras).
+4. **Búsqueda web de respaldo** → si sigue sin web, busca el nombre en la web
+   (DuckDuckGo) y toma el **sitio oficial**, **Instagram** y **Facebook**.
+   Descarta portales y agencias (Booking, Expedia, TripAdvisor, blogs…): solo
+   acepta un sitio si el dominio coincide con el nombre o es su portada.
+   Si el buscador bloquea, se pausa 10 min y lo demás sigue.
+5. **Web del negocio** → email, WhatsApp y teléfono (enlaces `tel:`), con la
+   verificación de siempre.
+
+La columna **Origen contacto** dice de dónde salió cada dato
+(ej. `Google Maps (gestor)`, `Búsqueda web + Web del negocio`).
+
+Privacidad en Airbnb: solo se buscan contactos de anfitriones que son
+empresas o administradores (≥ N anuncios, configurable, por defecto 3).
+A los particulares no se les buscan datos personales: quedan con el botón
+**Ver en Airbnb**. Varios anuncios del mismo anfitrión se agrupan en un lead.
+
+Columnas nuevas: Fuente, Contactar vía, Política mascotas, Tipo alojamiento,
+Estrellas, Calificación fuente, Anuncio, Anfitrión, Superanfitrión,
+Anuncios anfitrión, Perfil anfitrión, Coincidencia Maps, URL fuente, Gestor,
+Origen contacto.
+Los CSV de versiones anteriores se actualizan solos al seguir escribiendo.
+
+Teléfonos: además de Colombia (+57) se normalizan números de República
+Dominicana (+1 809 / 829 / 849) y se validan para WhatsApp.
+
+Archivos nuevos: `alojamientos.py` (orquestación + cruce con Maps),
+`scraper_booking.py`, `scraper_airbnb.py`, `busqueda_web.py`.
+
+**Si deja de encontrar resultados**: Booking y Airbnb cambian su HTML.
+Revisa las capturas en `<datos>/debug/` y ajusta los selectores al inicio
+de `scraper_booking.py` / `scraper_airbnb.py`. Usa **concurrencia 1** o el
+modo prudente: estos sitios bloquean más rápido que Google Maps.
+
+---
+
 ## Aviso legal
 
-Extraer datos de Google Maps va contra sus Términos de Servicio y Google puede
-bloquear el acceso. Úsalo con datos públicos de negocios y cumpliendo la ley de
-protección de datos aplicable (en Colombia, Ley 1581 de 2012 / Habeas Data).
+Extraer datos de Google Maps, Booking o Airbnb va contra sus Términos de
+Servicio y pueden bloquear el acceso. Úsalo con datos públicos de negocios y cumpliendo la ley de
+protección de datos aplicable (en Colombia, Ley 1581 de 2012 / Habeas Data;
+en República Dominicana, Ley 172-13). Publica un negocio solo con su permiso.
 La venta de la herramienta o de los datos es responsabilidad de quien la opera.

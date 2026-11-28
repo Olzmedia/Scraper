@@ -44,11 +44,20 @@ from openpyxl.utils import get_column_letter
 CAMPOS = ["nombre", "categoria", "score", "telefono", "whatsapp",
           "whatsapp_estado", "email", "email_estado", "instagram", "facebook",
           "sitio_web", "web_activa", "sin_web", "actividad", "calificacion",
-          "resenas", "direccion", "horario", "coordenadas", "zona", "url_maps"]
+          "resenas", "direccion", "horario", "coordenadas", "zona", "url_maps",
+          # --- fuentes de alojamiento (Booking / Airbnb) ---
+          "fuente", "contactar_via", "mascotas", "tipo_alojamiento", "estrellas",
+          "calificacion_fuente", "anuncio", "anfitrion", "superanfitrion",
+          "anuncios_anfitrion", "perfil_anfitrion", "coincidencia_maps", "url_fuente",
+          "gestor", "origen_contacto"]
 ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
                "WA estado", "Email", "Email estado", "Instagram", "Facebook",
                "Sitio web", "Web activa", "Sin web", "Actividad", "Calificación",
-               "Reseñas", "Dirección", "Horario", "Coordenadas", "Zona", "URL Maps"]
+               "Reseñas", "Dirección", "Horario", "Coordenadas", "Zona", "URL Maps",
+               "Fuente", "Contactar vía", "Política mascotas", "Tipo alojamiento",
+               "Estrellas", "Calificación fuente", "Anuncio", "Anfitrión",
+               "Superanfitrión", "Anuncios anfitrión", "Perfil anfitrión",
+               "Coincidencia Maps", "URL fuente", "Gestor", "Origen contacto"]
 
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -72,6 +81,7 @@ RE_EMAIL = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
 RE_WA = re.compile(r"(?:wa\.me/|api\.whatsapp\.com/send\?phone=|"
                    r"whatsapp\.com/send\?phone=)(\+?\d[\d]{6,15})")
 RE_IG = re.compile(r"instagram\.com/([A-Za-z0-9_.]+)")
+RE_TEL = re.compile(r'href=["\']tel:([+\d][\d\s\-().]{6,20})["\']', re.I)
 RE_FB = re.compile(r"facebook\.com/([A-Za-z0-9_.\-]+)")
 EMAIL_BASURA = ("sentry", "wixpress", "example.com", "domain.com", ".png",
                 ".jpg", ".jpeg", ".gif", ".webp", "@2x")
@@ -182,7 +192,7 @@ def resolver_zonas(b):
                               grilla.get("radio_km", 6),
                               grilla.get("filas", 3),
                               grilla.get("columnas", 3))
-    return b["zonas"]
+    return b.get("zonas") or []
 
 
 # ============================================================
@@ -232,10 +242,15 @@ def nombre_hoja(texto):
 
 
 def normalizar_tel(t):
-    """Normaliza a formato colombiano +57 cuando aplica."""
+    """Normaliza a formato colombiano +57 o dominicano +1 (809/829/849)."""
     if not t:
         return ""
     d = re.sub(r"[^\d]", "", t)
+    # República Dominicana: 809 / 829 / 849 (+1)
+    if len(d) == 11 and d.startswith("1") and d[1:4] in ("809", "829", "849"):
+        d = d[1:]
+    if len(d) == 10 and d[:3] in ("809", "829", "849"):
+        return f"+1 {d[:3]} {d[3:6]} {d[6:]}"
     if d.startswith("57") and len(d) >= 12:
         d = d[2:]
     if len(d) == 10 and d.startswith("3"):
@@ -360,14 +375,15 @@ def _limpiar_fb(user):
 
 async def extraer_contactos(cliente, url_web, timeout, quiere_redes):
     """Devuelve dict con email/whatsapp/instagram/facebook desde la web."""
-    res = {"email": "", "whatsapp": "", "instagram": "", "facebook": ""}
+    res = {"email": "", "whatsapp": "", "instagram": "", "facebook": "",
+           "telefono": ""}
     if not url_web:
         return res
     candidatas = [url_web]
     for extra in ("/contacto", "/contact", "/contactenos"):
         candidatas.append(url_web.rstrip("/") + extra)
 
-    emails, wa, ig, fb = [], [], [], []
+    emails, wa, ig, fb, tels = [], [], [], [], []
     for u in candidatas:
         try:
             r = await cliente.get(u, timeout=timeout, follow_redirects=True)
@@ -378,6 +394,9 @@ async def extraer_contactos(cliente, url_web, timeout, quiere_redes):
             low = m.lower()
             if not any(x in low for x in EMAIL_BASURA) and m not in emails:
                 emails.append(m)
+        for m in RE_TEL.findall(html):   # enlaces tel: (teléfono publicado en la web)
+            if len(re.sub(r"[^\d]", "", m)) >= 7 and m not in tels:
+                tels.append(m)
         if quiere_redes:
             for m in RE_WA.findall(html):
                 if m not in wa:
@@ -396,6 +415,8 @@ async def extraer_contactos(cliente, url_web, timeout, quiere_redes):
     res["email"] = "; ".join(emails[:2])
     if wa:
         res["whatsapp"] = normalizar_tel(wa[0])
+    if tels:
+        res["telefono"] = normalizar_tel(tels[0])
     if ig:
         res["instagram"] = "instagram.com/" + ig[0]
     if fb:
@@ -427,16 +448,36 @@ class EscritorCSV:
                 with open(os.path.join(self.carpeta, archivo),
                           encoding="utf-8-sig") as f:
                     for fila in csv.DictReader(f):
-                        self.ya_guardados.add(clave_lugar(fila.get("url_maps", "")))
+                        self._marcar(fila)
             except Exception:
                 continue
         if self.ya_guardados:
             log.info(f"↻ Reanudando: {len(self.ya_guardados)} ya guardados, se omiten.")
 
+    def _marcar(self, fila):
+        for k in ("url_maps", "url_fuente", "perfil_anfitrion"):
+            if fila.get(k):
+                self.ya_guardados.add(clave_lugar(fila[k]))
+
+    def _migrar(self, ruta):
+        """Si el CSV es de una versión anterior (menos columnas), lo reescribe."""
+        with open(ruta, encoding="utf-8-sig") as f:
+            lector = csv.DictReader(f)
+            if lector.fieldnames == CAMPOS:
+                return
+            filas = list(lector)
+        with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=CAMPOS, extrasaction="ignore")
+            w.writeheader()
+            for fila in filas:
+                w.writerow({k: fila.get(k, "") or "" for k in CAMPOS})
+
     def _writer(self, nicho):
         if nicho not in self.handles:
             ruta = self._ruta(nicho)
             existe = os.path.exists(ruta)
+            if existe:
+                self._migrar(ruta)
             f = open(ruta, "a", newline="", encoding="utf-8-sig")
             w = csv.DictWriter(f, fieldnames=CAMPOS)
             if not existe:
@@ -453,7 +494,7 @@ class EscritorCSV:
         self.handles[nicho][0].flush()
         self.conteo[nicho] = self.conteo.get(nicho, 0) + 1
         self.total += 1
-        self.ya_guardados.add(clave_lugar(fila.get("url_maps", "")))
+        self._marcar(fila)
 
     def cerrar(self):
         for f, _ in self.handles.values():
@@ -734,7 +775,8 @@ def construir_excel(carpeta_temp, archivo_salida):
         nicho = archivo[:-4]
         ws = wb.create_sheet(title=nicho[:31])
         anchos = [28, 18, 8, 16, 16, 10, 26, 11, 22, 22, 30, 10, 8, 12,
-                  11, 9, 34, 22, 20, 14, 40]
+                  11, 9, 34, 22, 20, 14, 40,
+                  10, 22, 40, 18, 9, 12, 34, 22, 10, 10, 36, 26, 40, 26, 24]
         for i, w in enumerate(anchos, 1):
             ws.column_dimensions[get_column_letter(i)].width = w
         ws.freeze_panes = "A2"
@@ -757,7 +799,8 @@ def construir_excel(carpeta_temp, archivo_salida):
                     c.font = font_link
                 elif val and campo == "email":
                     c.hyperlink = "mailto:" + val.split(";")[0].strip(); c.font = font_link
-                elif val and campo in ("instagram", "facebook", "sitio_web"):
+                elif val and campo in ("instagram", "facebook", "sitio_web",
+                                       "url_fuente", "perfil_anfitrion"):
                     u = val if val.startswith("http") else "https://" + val
                     c.hyperlink = u; c.font = font_link
                 celdas.append(c)
@@ -772,11 +815,16 @@ def construir_excel(carpeta_temp, archivo_salida):
 # ============================================================
 #  ORQUESTACIÓN
 # ============================================================
+class _FuenteTerminada(Exception):
+    """Señal interna: la fuente de alojamientos ya terminó sus fases."""
+
+
 async def run(cfg):
     global LENTO
     t_inicio = time.time()
     b, r, s = cfg["busqueda"], cfg["rendimiento"], cfg["salida"]
-    nichos = parse_nichos(b["nichos"])
+    fuente = b.get("fuente", "google_maps") or "google_maps"
+    nichos = parse_nichos(b.get("nichos") or [])
     zonas = resolver_zonas(b)
 
     # Modo prueba: corrida mínima para verificar que todo funciona en segundos.
@@ -785,8 +833,9 @@ async def run(cfg):
         zonas = zonas[:1]
         b["target_por_nicho"] = min(int(b.get("target_por_nicho", 100) or 100), 8)
         r["concurrencia"] = 1
-        log.info("🧪 MODO PRUEBA: 1 nicho, 1 zona, hasta "
-                 f"{b['target_por_nicho']} resultados.")
+        log.info("🧪 MODO PRUEBA: 1 " + ("nicho, 1 zona" if fuente == "google_maps"
+                                         else "destino") +
+                 f", hasta {b['target_por_nicho']} resultados.")
 
     # Modo prudente: fuerza 1 pestaña y ritmo lento (menos captchas)
     LENTO = bool(r.get("modo_prudente", False))
@@ -836,6 +885,10 @@ async def run(cfg):
 
                 if LENTO:
                     log.info("🐢 Modo prudente activo: 1 pestaña, ritmo lento.")
+                if fuente != "google_maps":
+                    import alojamientos
+                    await alojamientos.ejecutar(cfg, paginas, escritor, cliente)
+                    raise _FuenteTerminada()
                 log.info(f"=== FASE 1: {len(nichos)} nichos × {len(zonas)} zonas ===")
                 cola1 = asyncio.Queue()
                 for canonico, terminos in nichos:
@@ -859,6 +912,8 @@ async def run(cfg):
                                                for pg in paginas], return_exceptions=True)
                     except Exception as e:
                         log.warning(f"Aviso en fase 2: {e}")
+            except _FuenteTerminada:
+                pass
             except Exception as e:
                 log.error(f"Ocurrió un problema durante la búsqueda: {e}")
             finally:

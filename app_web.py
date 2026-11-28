@@ -37,7 +37,8 @@ class BufferLog(logging.Handler):
 
 
 VISIBLES = ["nombre", "categoria", "score", "telefono", "whatsapp", "email",
-            "sitio_web", "direccion", "zona"]
+            "sitio_web", "direccion", "zona", "fuente", "contactar_via", "mascotas",
+            "gestor", "origen_contacto", "url_fuente"]
 
 
 def _stats_de(leads):
@@ -178,12 +179,28 @@ class Api:
 
     # ---------- construir cfg del motor ----------
     def _construir_cfg(self, c):
-        nichos = [n for n in c.get("nichos", []) if n.strip()]
-        if not nichos:
-            raise ValueError("Agrega al menos un nicho.")
-        busqueda = {"nichos": nichos, "zoom": c.get("zoom", "14z"),
-                    "target_por_nicho": int(c.get("target", 100))}
-        if c.get("usar_grilla"):
+        fuente = c.get("fuente") or "google_maps"
+        if fuente in ("booking", "airbnb"):
+            destinos = [d.strip() for d in (c.get("destinos_txt") or "").splitlines()
+                        if d.strip()]
+            if not destinos:
+                raise ValueError("Agrega al menos un destino (ej: Santo Domingo, "
+                                 "República Dominicana).")
+            busqueda = {"fuente": fuente, "destinos": destinos, "nichos": [],
+                        "zonas": [], "grilla": {"usar": False},
+                        "target_por_nicho": int(c.get("target", 50)),
+                        "solo_mascotas": bool(c.get("solo_mascotas", True)),
+                        "airbnb_min_anuncios": int(c.get("min_anuncios", 3) or 0)}
+        else:
+            nichos = [n for n in c.get("nichos", []) if n.strip()]
+            if not nichos:
+                raise ValueError("Agrega al menos un nicho.")
+            busqueda = {"fuente": "google_maps", "nichos": nichos,
+                        "zoom": c.get("zoom", "14z"),
+                        "target_por_nicho": int(c.get("target", 100))}
+        if busqueda["fuente"] != "google_maps":
+            pass  # los destinos ya están definidos arriba
+        elif c.get("usar_grilla"):
             busqueda["grilla"] = {"usar": True,
                                   "centro_lat": float(c["clat"]),
                                   "centro_lng": float(c["clng"]),
@@ -218,6 +235,8 @@ class Api:
                             "user_data_dir": user_dir},
             "extraccion": {"extraer_email": bool(c.get("email", True)),
                            "extraer_redes": bool(c.get("redes", True)),
+                           "buscar_en_maps": bool(c.get("buscar_maps", True)),
+                           "busqueda_web": bool(c.get("busqueda_web", True)),
                            "timeout_web_seg": 10},
             "salida": {"archivo_excel": pf.ruta_excel(self.perfil),
                        "carpeta_temp": pf.carpeta_temp(self.perfil)},

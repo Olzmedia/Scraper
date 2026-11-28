@@ -20,6 +20,7 @@ hiddenimports += [
     "clr", "bottle", "proxy_tools",
     "webview.platforms.edgechromium", "webview.platforms.winforms",
     "scraper_google_maps", "verificacion", "version", "perfiles", "plantillas",
+    "alojamientos", "scraper_booking", "scraper_airbnb", "busqueda_web",
 ]
 
 # Interfaz HTML, gráficas, fuentes e íconos dentro del ejecutable
