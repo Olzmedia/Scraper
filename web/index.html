@@ -335,6 +335,7 @@
       <select id="fuente" onchange="cambiarFuente()">
         <option value="google_maps">Google Maps (negocios)</option>
         <option value="directorios">Directorios de empresas (Páginas Amarillas, Cylex…)</option>
+        <option value="redes">Instagram / Facebook (negocios que viven en redes)</option>
         <option value="booking">Booking · alojamientos pet-friendly</option>
         <option value="airbnb">Airbnb · alojamientos pet-friendly</option>
       </select></div>
@@ -359,8 +360,12 @@
         <div class="row"><select id="presetPais"><option value="">— país —</option></select>
         <button class="ib" onclick="ponerPais()">Poner</button></div></div>
       <div class="field"><label>Ciudades (una por línea)</label><textarea id="ciudades"></textarea></div>
-      <div class="field"><label>Portales (uno por línea)</label><textarea id="portales" style="min-height:52px"></textarea></div>
-      <div class="d" style="font-size:12px;color:var(--muted);margin:0 0 10px">Busca cada nicho en los directorios y lee los datos que publican (nombre, teléfono, web). Si falta el teléfono lo busca en Google Maps; si falta la web, en internet.</div>
+      <div class="field" id="campoPortales"><label>Portales (uno por línea)</label><textarea id="portales" style="min-height:52px"></textarea></div>
+      <div id="campoRedes" style="display:none">
+        <label class="check"><input type="checkbox" id="redIg" checked> Instagram</label>
+        <label class="check"><input type="checkbox" id="redFb" checked> Facebook (solo páginas de negocio)</label></div>
+      <div class="d" id="ayudaDir" style="font-size:12px;color:var(--muted);margin:0 0 10px">Busca cada nicho en los directorios y lee los datos que publican (nombre, teléfono, web). Si falta el teléfono lo busca en Google Maps; si falta la web, en internet.</div>
+      <div class="d" id="ayudaRedes" style="display:none;font-size:12px;color:var(--muted);margin:0 0 10px">Encuentra negocios que venden por Instagram o Facebook (muchos sin página web) y toma el WhatsApp, teléfono o correo de su descripción. No inicia sesión en las redes.</div>
     </div>
     <div id="bloqueMaps">
     <div class="field"><label>Zonas (Nombre, lat, lng)</label>
@@ -374,6 +379,7 @@
       <div class="field"><label>Centro lng</label><input id="clng" value="-75.2322"></div></div>
       <div class="row"><div class="field"><label>Radio km</label><input id="radio" value="6"></div>
       <div class="field"><label>Malla</label><input id="malla" value="3"></div></div></div>
+    <label class="check"><input type="checkbox" id="subdividir" checked> Dividir zonas que llegan al tope de Maps (~120)</label>
     <div class="field"><label>Zoom</label>
       <select id="zoom"><option>12z</option><option>13z</option><option selected>14z</option><option>15z</option></select></div>
     </div>
@@ -387,6 +393,8 @@
     <label class="check"><input type="checkbox" id="email" checked> Extraer email</label>
     <label class="check"><input type="checkbox" id="redes" checked> Extraer WhatsApp / redes</label>
     <label class="check"><input type="checkbox" id="auditarWeb" checked> Auditar webs (oportunidad de venta)</label>
+    <label class="check"><input type="checkbox" id="buscarDecisor" checked> Buscar al que decide (Nosotros / Equipo)</label>
+    <label class="check"><input type="checkbox" id="buscarVacantes"> Buscar vacantes de marketing (más lento)</label>
     <div class="prudente"><div class="h">Anti-captcha</div>
       <label class="check"><input type="checkbox" id="prudente"> Modo prudente (1 pestaña, lento)</label>
       <label class="check"><input type="checkbox" id="persistente" checked> Sesión persistente</label>
@@ -428,6 +436,8 @@
         <span class="pill" id="pPend" onclick="togglePill('pPend')">Por contactar</span>
         <span class="pill" id="pIns" onclick="togglePill('pIns')">🔔 Toca insistir <b id="nIns">0</b></span>
         <span class="pill" id="pOpo" onclick="togglePill('pOpo')">Oportunidad alta</span>
+        <span class="pill" id="pDec" onclick="togglePill('pDec')">Con decisor</span>
+        <span class="pill" id="pSen" onclick="togglePill('pSen')">⚡ Buen momento</span>
         <select id="fEtapa" onchange="render()" style="width:auto"><option value="">Todas las etapas</option></select>
         <span id="hojaAviso2" style="font-size:11px;color:var(--muted);margin-left:auto"></span>
       </div>
@@ -484,7 +494,7 @@
         <div class="field"><label>Qué hace tu empresa (una frase)</label><input id="miDesc" oninput="guardarMensajes()" placeholder="ej: diseñamos páginas web y tiendas virtuales para empresas"></div>
       </div>
       <div class="aj-card"><h3>💬 Plantillas de mensaje</h3>
-        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para el nombre del negocio. También: {zona}, {categoria}, <b>{detalle}</b> (una frase concreta: su política de mascotas o lo que le falta a su web), <b>{servicio}</b> (servicio sugerido según su web). Tus datos: {mi_nombre}, {mi_empresa}, {mi_web}, {mi_telefono}, {mi_descripcion}, {problema_web}, {mascotas}, {web}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para el nombre del negocio y <b>{saludo}</b> para saludar (el nombre de pila del que decide, si se encontró; si no, el del negocio). También: {zona}, {categoria}, <b>{detalle}</b> (una frase concreta: su política de mascotas o lo que le falta a su web), <b>{servicio}</b> (servicio sugerido según su web). Tus datos: {mi_nombre}, {mi_empresa}, {mi_web}, {mi_telefono}, {mi_descripcion}, {problema_web}, {mascotas}, {web}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
         <div class="lbl2">Plantillas listas</div>
         <div class="row" style="margin-bottom:14px"><select id="msjPreset"><option value="">— elegir —</option>
           <option value="aliados">Invitar a un lugar pet-friendly a mi directorio</option>
@@ -538,7 +548,7 @@
   </div></div></div>
 <script>
 let LEADS=[],LOG_LEN=0,orden={campo:"score",desc:true},perfilActual="",seccion="leads";
-const pills={pWa:false,pMail:false,pSinWeb:false,pPend:false,pIns:false,pOpo:false};const contactados=new Set();let charts={};
+const pills={pWa:false,pMail:false,pSinWeb:false,pPend:false,pIns:false,pOpo:false,pDec:false,pSen:false};const contactados=new Set();let charts={};
 let tema={acento:0,fondo:0,terminal:false};
 const ACENTOS=[['#F6C200','#F07820'],['#8b5cf6','#6366f1'],['#06b6d4','#14b8a6'],['#ec4899','#f43f5e'],['#22c55e','#16a34a'],['#f97316','#ef4444'],['#3b82f6','#2563eb'],['#14b8a6','#0d9488'],['#eab308','#f59e0b'],['#a855f7','#7c3aed'],['#10b981','#059669'],['#f43f5e','#e11d48'],['#0ea5e9','#0284c7']];
 const FONDOS=[['#0A0B0F','#11131A'],['#0f1117','#171a23'],['#000000','#0d0d0d'],['#0a1628','#122036'],['#160f1f','#1e1430'],['#0a1410','#111f18'],['#141210','#1e1a15'],['#0d1220','#141b2e'],['#1a0f14','#241521'],['#101418','#181d24']];
@@ -648,7 +658,10 @@ function leerConfig(){return{
   solo_mascotas:document.getElementById('soloMascotas').checked,buscar_maps:document.getElementById('buscarMaps').checked,busqueda_web:document.getElementById('busquedaWeb').checked,
   min_anuncios:document.getElementById('minAnuncios').value,
   objetivo:document.getElementById('objetivo').value,auditar_web:document.getElementById('auditarWeb').checked,
-  ciudades_txt:document.getElementById('ciudades').value,portales_txt:document.getElementById('portales').value};}
+  ciudades_txt:document.getElementById('ciudades').value,portales_txt:document.getElementById('portales').value,
+  red_ig:document.getElementById('redIg').checked,red_fb:document.getElementById('redFb').checked,
+  subdividir:document.getElementById('subdividir').checked,buscar_decisor:document.getElementById('buscarDecisor').checked,
+  buscar_vacantes:document.getElementById('buscarVacantes').checked};}
 /* ===== presets de zonas, destinos y países ===== */
 const ZONAS_PRESET={
  "República Dominicana":["Santo Domingo Centro, 18.4861, -69.9312","Santo Domingo Este, 18.4880, -69.8570","Santiago, 19.4517, -70.6970","Punta Cana, 18.5601, -68.3725","Puerto Plata, 19.7934, -70.6884","La Romana, 18.4273, -68.9728","Las Terrenas, 19.3170, -69.5436"],
@@ -674,13 +687,15 @@ function ponerPais(){const k=document.getElementById('presetPais').value;if(!k)r
   document.getElementById('ciudades').value=PAISES[k].c.join('\n');document.getElementById('portales').value=PAISES[k].p.join('\n');}
 function objetivoDe(v){return {olz:'servicios',colabella:'aliados'}[v]||v||'servicios';}
 function cambiarObjetivo(){const o=document.getElementById('objetivo').value;
-  document.getElementById('auditarWeb').checked=o==='servicios';
+  document.getElementById('auditarWeb').checked=o==='servicios';document.getElementById('buscarDecisor').checked=o==='servicios';
   const f=document.getElementById('fuente');
   if(o==='aliados'&&f.value==='directorios'){f.value='booking';cambiarFuente();}
   render();}
 async function probarFuente(){const r=await api().probar_fuente(leerConfig());
   if(r&&r.error){alert(r.error);return;}irSeccion('registro');}
-function cambiarFuente(){const f=document.getElementById('fuente').value;const aloj=f==='booking'||f==='airbnb',dir=f==='directorios';
+function cambiarFuente(){const f=document.getElementById('fuente').value;const aloj=f==='booking'||f==='airbnb',redes=f==='redes',dir=f==='directorios'||redes;
+  document.getElementById('campoPortales').style.display=redes?'none':'';document.getElementById('ayudaDir').style.display=redes?'none':'';
+  document.getElementById('campoRedes').style.display=redes?'':'none';document.getElementById('ayudaRedes').style.display=redes?'':'none';
   document.getElementById('bloqueAloj').classList.toggle('off',!aloj);
   document.getElementById('bloqueDir').classList.toggle('off',!dir);
   document.getElementById('bloqueNichos').classList.toggle('off',aloj);
@@ -701,6 +716,9 @@ function aplicarConfig(c){c=c||{};
   document.getElementById('modoprueba').checked=!!c.modo_prueba;
   document.getElementById('fuente').value=c.fuente||'google_maps';
   document.getElementById('objetivo').value=objetivoDe(c.objetivo);
+  document.getElementById('redIg').checked=c.red_ig!==false;document.getElementById('redFb').checked=c.red_fb!==false;
+  document.getElementById('subdividir').checked=c.subdividir!==false;document.getElementById('buscarVacantes').checked=!!c.buscar_vacantes;
+  document.getElementById('buscarDecisor').checked=c.buscar_decisor!==undefined?!!c.buscar_decisor:objetivoDe(c.objetivo)==='servicios';
   document.getElementById('auditarWeb').checked=c.auditar_web!==undefined?!!c.auditar_web:objetivoDe(c.objetivo)==='servicios';
   document.getElementById('ciudades').value=c.ciudades_txt!==undefined?c.ciudades_txt:PAISES['Colombia'].c.join('\n');
   document.getElementById('portales').value=c.portales_txt!==undefined?c.portales_txt:PAISES['Colombia'].p.join('\n');
@@ -773,7 +791,8 @@ function render(){const q=document.getElementById('buscar').value.toLowerCase();
     if(fn&&(l._nicho||l.categoria)!==fn)return false;if(pills.pWa&&!l.whatsapp)return false;
     if(pills.pMail&&l.email_estado!=='válido')return false;if(pills.pSinWeb&&!l.sin_web)return false;
     const u=l.url_maps;if(pills.pPend&&etapa(u)!=='por_contactar')return false;
-    if(pills.pIns&&!tocaInsistir(u))return false;if(pills.pOpo&&!(parseFloat(l.oportunidad||0)>=6))return false;
+    if(pills.pIns&&!tocaInsistir(u))return false;if(pills.pDec&&!(l.decisor||l.email_decisor))return false;
+    if(pills.pSen&&!l.senales)return false;if(pills.pOpo&&!(parseFloat(l.oportunidad||0)>=6))return false;
     const fe=document.getElementById('fEtapa').value;if(fe&&etapa(u)!==fe)return false;return true;});
   rows.forEach(l=>l._etapa=ETAPAS.findIndex(e=>e[0]===etapa(l.url_maps)));
   const ni=LEADS.filter(l=>tocaInsistir(l.url_maps)).length;const nb=document.getElementById('nIns');if(nb)nb.textContent=ni;
@@ -813,15 +832,15 @@ async function guardarMensajes(){mensajes={wa:document.getElementById('msjWa').v
     mi_descripcion:document.getElementById('miDesc').value.trim().replace(/\.$/,'')};
   await api().mensajes_set(mensajes);const m=document.getElementById('msjMsg');if(m){m.textContent='✓ Guardado';setTimeout(()=>m.textContent='',1500);}render();}
 const PRESET_MSJ={
- aliados:{wa:"Hola {nombre} 👋, {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}. Estamos armando una sección de lugares pet-friendly y nos encantaría incluirlos, sin costo. Solo los publicamos si nos dan su permiso. ¿Le cuento cómo funciona?",
+ aliados:{wa:"Hola {saludo} 👋, {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}. Estamos armando una sección de lugares pet-friendly y nos encantaría incluirlos, sin costo. Solo los publicamos si nos dan su permiso. ¿Le cuento cómo funciona?",
   as:"{nombre} en nuestra guía pet-friendly",
-  cu:"Hola {nombre},\n\nLe escribo porque {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}.\n\nEstamos creando una sección de lugares pet-friendly y nos gustaría incluirlos, sin costo. Si además quieren ofrecer un beneficio especial (un descuento o detalle), lo destacamos.\n\nSolo publicamos su información con su autorización. ¿Le interesa? Basta con responder este correo.\n\nSaludos,\n{mi_nombre}\n{mi_empresa} · {mi_telefono}\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
+  cu:"Hola {saludo},\n\nLe escribo porque {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}.\n\nEstamos creando una sección de lugares pet-friendly y nos gustaría incluirlos, sin costo. Si además quieren ofrecer un beneficio especial (un descuento o detalle), lo destacamos.\n\nSolo publicamos su información con su autorización. ¿Le interesa? Basta con responder este correo.\n\nSaludos,\n{mi_nombre}\n{mi_empresa} · {mi_telefono}\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
   wa2:"Hola {nombre}, le escribí hace unos días sobre incluirlos en nuestra guía pet-friendly (sin costo). ¿Pudo verlo? Si prefiere que no, me dice y no insisto 🙂 — {mi_nombre}, {mi_empresa}",
   as2:"Re: {nombre} en nuestra guía pet-friendly",
   cu2:"Hola {nombre},\n\nLe escribo de nuevo por si mi correo anterior se perdió: nos gustaría incluirlos, sin costo, en nuestra sección de lugares pet-friendly.\n\n¿Les interesa? Con una respuesta corta basta.\n\nGracias,\n{mi_nombre} · {mi_empresa}\n\nSi prefiere no recibir más mensajes, responda «NO»."},
- servicios:{wa:"Hola {nombre} 👋, {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}. Para ustedes lo que más impacto tendría es: {servicio}. ¿Le comparto una propuesta corta, sin compromiso?",
+ servicios:{wa:"Hola {saludo} 👋, {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}. Para ustedes lo que más impacto tendría es: {servicio}. ¿Le comparto una propuesta corta, sin compromiso?",
   as:"{nombre}: {servicio}",
-  cu:"Hola {nombre},\n\nLe escribo porque {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}.\n\nPara {nombre} recomendaríamos empezar por: {servicio}.\n\n¿Tendría 15 minutos esta semana para mostrarle una propuesta? Sin compromiso.\n\nSaludos,\n{mi_nombre}\n{mi_empresa} · {mi_telefono}\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
+  cu:"Hola {saludo},\n\nLe escribo porque {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}.\n\nPara {nombre} recomendaríamos empezar por: {servicio}.\n\n¿Tendría 15 minutos esta semana para mostrarle una propuesta? Sin compromiso.\n\nSaludos,\n{mi_nombre}\n{mi_empresa} · {mi_telefono}\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
   wa2:"Hola {nombre}, le escribí hace unos días sobre {servicio}. ¿Le comparto la propuesta? Si no es el momento, me dice y no insisto 🙂 — {mi_nombre}, {mi_empresa}",
   as2:"Re: {nombre}: {servicio}",
   cu2:"Hola {nombre},\n\nRetomo mi mensaje anterior por si se perdió. Revisamos su presencia en internet y creemos que {servicio} les traería más clientes.\n\n¿Le envío la propuesta?\n\nSaludos,\n{mi_nombre} · {mi_empresa}\n\nSi prefiere no recibir más mensajes, responda «NO»."}};
@@ -834,7 +853,9 @@ function rellenar(txt,l){const obj=document.getElementById('objetivo').value;
   const det=l.detalle||(obj==='aliados'?'vimos que reciben huéspedes con mascotas':'estuvimos revisando su presencia en internet');
   const m=mensajes||{},yo=(k,ph)=>m[k]||ph;
   const zona=(l.zona||'').split(',')[0];
-  return (txt||'').replace(/\{nombre\}/g,l.nombre||'').replace(/\{zona\}/g,zona).replace(/\{categoria\}/g,l.categoria||'')
+  const pila=(l.decisor||'').split('—')[0].trim().split(/\s+/)[0]||'';
+  return (txt||'').replace(/\{saludo\}/g,pila||l.nombre||'').replace(/\{decisor\}/g,pila)
+    .replace(/\{nombre\}/g,l.nombre||'').replace(/\{zona\}/g,zona).replace(/\{categoria\}/g,l.categoria||'')
     .replace(/\{detalle\}/g,det).replace(/\{servicio\}/g,l.servicio_sugerido||'una página web profesional')
     .replace(/\{problema_web\}/g,(l.problemas_web||'').split(';')[0]).replace(/\{mascotas\}/g,l.mascotas||'aceptan mascotas')
     .replace(/\{web\}/g,l.sitio_web||'')
@@ -853,7 +874,7 @@ function contactoBtns(l){let b='';const u=l.url_maps;const seg=tocaInsistir(u);
   if(l.whatsapp){const d=l.whatsapp.replace(/[^\d]/g,'');const t=encodeURIComponent(rellenar(mWa,l));
     const on=enviados.wa.has(u);
     b+=`<a class="cbtn wa ${on?'ok':'no'}" href="https://web.whatsapp.com/send?phone=${d}&text=${t}" target="_blank" onclick="marcarEnviado('${esc(u)}','wa')" title="${on?'Ya le escribiste por WhatsApp':'Abrir WhatsApp Web (aún no contactado)'}">${on?'✓ ':''}WhatsApp</a>`;}
-  if(l.email){const to=l.email.split(';')[0];const on=enviados.email.has(u);
+  if(l.email||l.email_decisor){const to=l.email_decisor||l.email.split(';')[0];const on=enviados.email.has(u);
     b+=`<a class="cbtn mail ${on?'ok':'no'}" href="${urlCorreo(to,rellenar(mAs,l),rellenar(mCu,l))}" target="_blank" onclick="marcarEnviado('${esc(u)}','email')" title="${on?'Ya le escribiste por correo':'Abrir correo (aún no contactado)'}">${on?'✓ ':''}Correo</a>`;}
   if(l.url_fuente&&!l.whatsapp&&!l.email){b+=`<a class="cbtn" href="${esc(l.url_fuente)}" target="_blank" title="${esc(l.contactar_via||'')}">Ver en ${esc(l.fuente||'ficha')}</a>`;}
   return b||'<span style="color:var(--faint)">—</span>';}
@@ -895,6 +916,8 @@ function extraLead(l){let h='';
   if(l.servicio_sugerido){const o=parseFloat(l.oportunidad||0);const c=o>=6?'b-bad':o>=3?'b-warn':'b-ok';
     h+=`<span class="bdg ${c}" title="${esc(l.problemas_web||'')}">oport. ${o.toFixed(1)} · ${esc(l.servicio_sugerido)}</span> `;}
   if(l.puntaje_mascotas){h+=`<span class="bdg b-ok" title="${esc(l.mascotas||'')}">🐾 ${esc(l.puntaje_mascotas)}/10</span>`;}
+  if(l.senales){h+=`<span class="bdg b-warn" title="${esc(l.senales)}">⚡ ${esc(l.senales.split(';')[0].slice(0,48))}${l.senales.includes(';')?' +':''}</span>`;}
+  if(l.decisor||l.email_decisor){h+=`<span class="bdg bdg-src" title="${esc(l.email_decisor||'')}">👤 ${esc(l.decisor||l.email_decisor)}</span>`;}
   return h?`<div class="extra">${h}</div>`:'';}
 
 function marcar(u){if(contactados.has(u))contactados.delete(u);else contactados.add(u);
@@ -902,7 +925,7 @@ function marcar(u){if(contactados.has(u))contactados.delete(u);else contactados.
 
 /* ===== HOJA EDITABLE ===== */
 let hojaState={ediciones:{},columnas:[],eliminados:[]};
-const HOJA_COLS=[['nombre','Nombre'],['categoria','Categoría'],['score','Score'],['telefono','Teléfono'],['whatsapp','WhatsApp'],['email','Email'],['sitio_web','Sitio web'],['direccion','Dirección'],['zona','Zona'],['servicio_sugerido','Servicio sugerido'],['oportunidad','Oportunidad'],['problemas_web','Problemas web'],['puntaje_mascotas','Pet-friendly'],['fuente','Fuente']];
+const HOJA_COLS=[['nombre','Nombre'],['categoria','Categoría'],['score','Score'],['telefono','Teléfono'],['whatsapp','WhatsApp'],['email','Email'],['sitio_web','Sitio web'],['direccion','Dirección'],['zona','Zona'],['servicio_sugerido','Servicio sugerido'],['oportunidad','Oportunidad'],['problemas_web','Problemas web'],['puntaje_mascotas','Pet-friendly'],['decisor','Decisor'],['email_decisor','Email decisor'],['senales','Señales'],['fuente','Fuente']];
 let hojaTimer=null;
 async function cargarHoja(){try{hojaState=await api().hoja_get();}catch(e){hojaState={ediciones:{},columnas:[],eliminados:[]};}}
 function guardarHojaDeb(){document.getElementById('hojaMsg').textContent='Guardando…';

@@ -213,6 +213,37 @@ Venezuela y España.
 
 ---
 
+## Más leads y contactos (v5.6)
+
+**Teléfonos de 5 países.** Colombia (+57), República Dominicana (+1 809/829/849),
+Panamá (+507), España (+34) y Venezuela (+58). El país se toma del prefijo, de
+la zona/ciudad del lead o de la búsqueda. Un **celular** sin enlace de WhatsApp
+se usa como WhatsApp con estado `celular (probable)`.
+
+**Más allá del tope de Maps.** Maps muestra ~120 resultados por búsqueda. Si
+una zona llega al tope sin terminar la lista (y aún faltan leads para la meta
+de *Leads/nicho*), se divide sola en 4 zonas con más zoom (hasta 2 niveles).
+Para aprovecharlo pon una meta mayor a 100.
+
+**Fuente: Instagram / Facebook.** Encuentra negocios que venden por redes
+(muchos sin web) buscando `site:instagram.com <nicho> <ciudad>` y lee el
+WhatsApp, teléfono, correo o web de su descripción. Solo perfiles que parecen
+de negocio; descarta publicaciones y perfiles personales de Facebook. No inicia
+sesión en las redes.
+
+**Quién decide.** *Buscar al que decide* revisa Nosotros / Equipo / Contacto de
+la web y guarda nombre y cargo (gerente, director/a, dueño/a, fundador/a, CEO…)
+y el **correo con nombre** (laura@) por encima de los genéricos (info@). El
+botón Correo usa ese correo y {saludo} saluda por el nombre de pila.
+
+**⚡ Señales de buen momento** (columna *Señales*, filtro *Buen momento*):
+recién inaugurado en Maps, pocas o ninguna reseña, anuncio de apertura o nueva
+sede en su web, busca personal de marketing (en su web o, con *Buscar vacantes
+de marketing*, en portales de empleo como Computrabajo, elempleo o InfoJobs).
+Suman al score cuando el objetivo es *Clientes para mis servicios*.
+
+---
+
 ## Aviso legal
 
 Extraer datos de Google Maps, Booking o Airbnb va contra sus Términos de

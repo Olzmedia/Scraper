@@ -22,6 +22,7 @@ hiddenimports += [
     "scraper_google_maps", "verificacion", "version", "perfiles", "plantillas",
     "alojamientos", "scraper_booking", "scraper_airbnb", "busqueda_web",
     "auditoria_web", "scraper_directorios", "diagnostico_fuentes",
+    "telefonos", "scraper_redes", "decisores",
 ]
 
 # Interfaz HTML, gráficas, fuentes e íconos dentro del ejecutable

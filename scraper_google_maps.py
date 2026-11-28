@@ -52,7 +52,9 @@ CAMPOS = ["nombre", "categoria", "score", "telefono", "whatsapp",
           "gestor", "origen_contacto",
           # --- auditoría web (servicios) y pet-friendly (aliados) ---
           "oportunidad", "servicio_sugerido", "problemas_web", "web_cms", "web_https",
-          "web_movil", "web_seg", "web_anio", "puntaje_mascotas", "detalle"]
+          "web_movil", "web_seg", "web_anio", "puntaje_mascotas", "detalle",
+          # --- decisor y señales de buen momento ---
+          "decisor", "email_decisor", "senales"]
 ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
                "WA estado", "Email", "Email estado", "Instagram", "Facebook",
                "Sitio web", "Web activa", "Sin web", "Actividad", "Calificación",
@@ -62,7 +64,8 @@ ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
                "Superanfitrión", "Anuncios anfitrión", "Perfil anfitrión",
                "Coincidencia Maps", "URL fuente", "Gestor", "Origen contacto",
                "Oportunidad", "Servicio sugerido", "Problemas web", "CMS", "HTTPS",
-               "Móvil", "Carga (s)", "Año web", "Puntaje mascotas", "Detalle"]
+               "Móvil", "Carga (s)", "Año web", "Puntaje mascotas", "Detalle",
+               "Decisor", "Email decisor", "Señales"]
 
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -246,23 +249,10 @@ def nombre_hoja(texto):
     return limpio[:31] if limpio else "Hoja"
 
 
-def normalizar_tel(t):
-    """Normaliza a formato colombiano +57 o dominicano +1 (809/829/849)."""
-    if not t:
-        return ""
-    d = re.sub(r"[^\d]", "", t)
-    # República Dominicana: 809 / 829 / 849 (+1)
-    if len(d) == 11 and d.startswith("1") and d[1:4] in ("809", "829", "849"):
-        d = d[1:]
-    if len(d) == 10 and d[:3] in ("809", "829", "849"):
-        return f"+1 {d[:3]} {d[3:6]} {d[6:]}"
-    if d.startswith("57") and len(d) >= 12:
-        d = d[2:]
-    if len(d) == 10 and d.startswith("3"):
-        return f"+57 {d[:3]} {d[3:]}"
-    if len(d) == 7:  # fijo local
-        return f"{d[:3]} {d[3:]}"
-    return t.strip()
+def normalizar_tel(t, pais=None):
+    """Formato internacional: Colombia, RD, Panamá, España y Venezuela (ver telefonos.py)."""
+    import telefonos
+    return telefonos.normalizar(t, pais)
 
 
 def calcular_score(f):
@@ -378,8 +368,11 @@ def _limpiar_fb(user):
     return "" if user.lower() in FB_BASURA or not user else user
 
 
-async def extraer_contactos(cliente, url_web, timeout, quiere_redes):
-    """Devuelve dict con email/whatsapp/instagram/facebook desde la web."""
+async def extraer_contactos(cliente, url_web, timeout, quiere_redes, decisor=False):
+    """Devuelve dict con email/whatsapp/instagram/facebook desde la web.
+    Con decisor=True también revisa Nosotros/Equipo y busca nombre y cargo
+    de quien decide (ver decisores.py)."""
+    import decisores
     res = {"email": "", "whatsapp": "", "instagram": "", "facebook": "",
            "telefono": ""}
     if not url_web:
@@ -387,14 +380,19 @@ async def extraer_contactos(cliente, url_web, timeout, quiere_redes):
     candidatas = [url_web]
     for extra in ("/contacto", "/contact", "/contactenos"):
         candidatas.append(url_web.rstrip("/") + extra)
+    if decisor:
+        candidatas += [url_web.rstrip("/") + p for p in decisores.PAGINAS[:6]]
 
     emails, wa, ig, fb, tels = [], [], [], [], []
+    quien, cargo = "", ""
     for u in candidatas:
         try:
             r = await cliente.get(u, timeout=timeout, follow_redirects=True)
             html = r.text
         except Exception:
             continue
+        if decisor and not quien and r.status_code < 400:
+            quien, cargo = decisores.buscar_decisor(html)
         for m in RE_EMAIL.findall(html):
             low = m.lower()
             if not any(x in low for x in EMAIL_BASURA) and m not in emails:
@@ -414,9 +412,16 @@ async def extraer_contactos(cliente, url_web, timeout, quiere_redes):
                 c = _limpiar_fb(m)
                 if c and c not in fb:
                     fb.append(c)
-        if emails and (not quiere_redes or wa or ig or fb):
+        if emails and (not quiere_redes or wa or ig or fb) and (not decisor or quien):
             break
 
+    if decisor:
+        emails = decisores.ordenar_emails(emails)
+        if quien:
+            res["decisor"] = f"{quien} — {cargo}" if cargo else quien
+            res["email_decisor"] = decisores.email_de(quien, emails)
+        elif emails and not decisores.es_generico(emails[0]):
+            res["email_decisor"] = emails[0]
     res["email"] = "; ".join(emails[:2])
     if wa:
         res["whatsapp"] = normalizar_tel(wa[0])
@@ -509,7 +514,37 @@ class EscritorCSV:
 # ============================================================
 #  FASE 1 — recolectar enlaces (nichos x sinónimos x zonas)
 # ============================================================
+class Enlaces(list):
+    """Lista de enlaces + si Maps dijo 'Llegaste al final de la lista'."""
+    fin = False
+
+
+# Maps no muestra más de ~120 resultados por búsqueda. Si una zona llega a
+# TOPE_MAPS sin terminar la lista, hay más negocios ocultos: se divide en 4.
+TOPE_MAPS = 100
+MAX_NIVEL_DIVISION = 2
+
+
+def subdividir_zona(zona, zoom):
+    """4 subzonas (cuadrantes) con un nivel más de zoom."""
+    try:
+        z = int(str(zona.get("zoom") or zoom).rstrip("z"))
+    except ValueError:
+        z = 14
+    # ancho aproximado de la vista de Maps en grados a ese zoom (~900 px)
+    ancho = 360 / (2 ** z) * (900 / 256)
+    d = ancho / 4
+    nivel = zona.get("nivel", 0) + 1
+    subs = []
+    for i, (dy, dx) in enumerate(((d, -d), (d, d), (-d, -d), (-d, d)), 1):
+        subs.append({"nombre": f"{zona['nombre']} ·{i}", "lat": round(zona["lat"] + dy, 5),
+                     "lng": round(zona["lng"] + dx, 5), "zoom": f"{z + 1}z",
+                     "nivel": nivel})
+    return subs
+
+
 async def recolectar_en_zona(page, termino, zona, faltan, zoom):
+    zoom = zona.get("zoom") or zoom
     query = termino.replace(" ", "+")
     url = (f"https://www.google.com/maps/search/{query}/"
            f"@{zona['lat']},{zona['lng']},{zoom}?hl=es")
@@ -518,14 +553,16 @@ async def recolectar_en_zona(page, termino, zona, faltan, zoom):
     if await detectar_bloqueo(page):
         return "BLOQUEO"
     await page.wait_for_timeout(2000 + random.randint(0, 600))
-    enlaces = []
+    enlaces = Enlaces()
     try:
         await page.wait_for_selector('div[role="feed"]', timeout=15000)
     except Exception:
         # Caso 1: Google abrió directamente una sola ficha (resultado único).
         if "/maps/place/" in page.url:
             log.info(f"  Resultado único directo para '{termino}' @ {zona['nombre']}")
-            return [page.url]
+            e = Enlaces([page.url])
+            e.fin = True
+            return e
         # Caso 2: no cargó el feed (layout distinto, sin resultados,
         # consentimiento o bloqueo). Lo anotamos y guardamos captura.
         log.warning(f"  ⚠ No cargó la lista para '{termino}' @ {zona['nombre']} "
@@ -549,7 +586,9 @@ async def recolectar_en_zona(page, termino, zona, faltan, zoom):
             href = await c.get_attribute("href")
             if href and href not in enlaces:
                 enlaces.append(href)
-        if await page.query_selector('span:has-text("Llegaste al final de la lista")'):
+        if await page.query_selector('span:has-text("Llegaste al final de la lista"), '
+                                     'span:has-text("You\'ve reached the end of the list")'):
+            enlaces.fin = True
             break
         antes = len(enlaces)
         if feed:
@@ -587,6 +626,9 @@ async def worker_fase1(page, cola, acumulado, lock, cfg):
                 lambda: recolectar_en_zona(page, termino, zona, faltan, zoom),
                 reintentos, f"{termino}/{zona['nombre']}")
         hrefs = res if isinstance(res, list) else []
+        dividir = (cfg["busqueda"].get("subdividir", True) and len(hrefs) >= TOPE_MAPS
+                   and not getattr(res, "fin", True)
+                   and zona.get("nivel", 0) < MAX_NIVEL_DIVISION)
         async with lock:
             slot = acumulado[canonico]
             for h in hrefs:
@@ -596,6 +638,12 @@ async def worker_fase1(page, cola, acumulado, lock, cfg):
                     slot["hrefs"].append((h, zona["nombre"]))
             log.info(f"  [{canonico}] '{termino}' @ {zona['nombre']}: "
                      f"{len(slot['hrefs'])} acumulados")
+            if dividir and len(slot["hrefs"]) < target:
+                subs = subdividir_zona(zona, zoom)
+                for sz in subs:
+                    cola.put_nowait((canonico, termino, sz))
+                log.info(f"  🔎 '{termino}' @ {zona['nombre']} llegó al tope de Maps "
+                         f"({len(hrefs)}): la divido en 4 zonas más pequeñas")
         cola.task_done()
 
 
@@ -624,9 +672,11 @@ async def extraer_negocio(page, href, canonico, zona):
     direccion = limpiar_aria(
         await _attr(page, ['button[data-item-id="address"]'], "aria-label"),
         ["Dirección", "Address"])
+    import telefonos
+    pais_zona = telefonos.pais_de_texto(zona)
     telefono = normalizar_tel(limpiar_aria(
         await _attr(page, ['button[data-item-id^="phone"]'], "aria-label"),
-        ["Teléfono", "Phone"]))
+        ["Teléfono", "Phone"]), pais_zona)
     sitio_web = await _attr(page, ['a[data-item-id="authority"]'], "href")
     horario = limpiar_aria(
         await _attr(page, ['button[data-item-id="oh"]'], "aria-label"),
@@ -636,7 +686,17 @@ async def extraer_negocio(page, href, canonico, zona):
     if mc:
         coordenadas = f"{mc.group(1)},{mc.group(2)}"
 
-    datos = {"nombre": nombre, "categoria": categoria or canonico,
+    senal = ""
+    try:
+        panel = await page.evaluate(
+            "(document.querySelector('div[role=\"main\"]')||document.body).innerText.slice(0,4000)")
+        if re.search(r"inaugurado recientemente|reci[eé]n inaugurado|recently opened|"
+                     r"nueva apertura|pr[oó]xima apertura|opening soon|abre pronto", panel, re.I):
+            senal = "recién inaugurado (Maps)"
+    except Exception:
+        pass
+
+    datos = {"nombre": nombre, "categoria": categoria or canonico, "_senal_maps": senal,
              "calificacion": calificacion, "resenas": resenas,
              "direccion": direccion, "telefono": telefono, "whatsapp": "",
              "email": "", "instagram": "", "facebook": "", "sitio_web": sitio_web,
@@ -683,8 +743,9 @@ async def worker_fase2(page, cola, escritor, lock, cliente, cfg):
                     reintentos, "detalle")
         if datos and datos["nombre"]:
             if (quiere_email or quiere_redes) and datos["sitio_web"] and cliente:
-                cont = await extraer_contactos(cliente, datos["sitio_web"],
-                                               timeout_web, quiere_redes)
+                cont = await extraer_contactos(
+                    cliente, datos["sitio_web"], timeout_web, quiere_redes,
+                    decisor=cfg["extraccion"].get("buscar_decisor", False))
                 for k, v in cont.items():
                     if v and not datos.get(k):
                         datos[k] = v
@@ -780,7 +841,7 @@ def construir_excel(carpeta_temp, archivo_salida):
         anchos = [28, 18, 8, 16, 16, 10, 26, 11, 22, 22, 30, 10, 8, 12,
                   11, 9, 34, 22, 20, 14, 40,
                   10, 22, 40, 18, 9, 12, 34, 22, 10, 10, 36, 26, 40, 26, 24,
-                  11, 22, 60, 14, 8, 8, 9, 9, 10, 50]
+                  11, 22, 60, 14, 8, 8, 9, 9, 10, 50, 30, 30, 50]
         for i, w in enumerate(anchos, 1):
             ws.column_dimensions[get_column_letter(i)].width = w
         ws.freeze_panes = "A2"
@@ -845,13 +906,21 @@ async def run(cfg):
     LENTO = bool(r.get("modo_prudente", False))
     concurrencia = 1 if (LENTO or r.get("diagnostico")) else r.get("concurrencia", 2)
 
+    # país de la búsqueda (para leer bien los teléfonos sin prefijo internacional)
+    import telefonos
+    texto_lugares = " ".join([z.get("nombre", "") for z in zonas] +
+                             list(b.get("ciudades") or []) + list(b.get("destinos") or []))
+    telefonos.PAIS_ACTUAL = b.get("pais") or telefonos.pais_de_texto(texto_lugares) or "CO"
+    log.info(f"📞 País de los teléfonos: {telefonos.PAIS_ACTUAL}")
+
     escritor = EscritorCSV(s["carpeta_temp"])
     acumulado = {can: {"hrefs": [], "claves": set()} for can, _ in nichos}
     lock = asyncio.Lock()
     hacer_web = cfg["extraccion"].get("extraer_email", True) or \
         cfg["extraccion"].get("extraer_redes", True) or \
         cfg["extraccion"].get("auditar_web", b.get("objetivo") in ("servicios", "olz")) or \
-        cfg["extraccion"].get("busqueda_web", False) or bool(r.get("diagnostico"))
+        cfg["extraccion"].get("busqueda_web", False) or bool(r.get("diagnostico")) or \
+        cfg["extraccion"].get("buscar_decisor", False) or fuente == "redes"
     cliente = httpx.AsyncClient(headers={"User-Agent": USER_AGENT},
                                 verify=False) if hacer_web else None
 
@@ -894,6 +963,10 @@ async def run(cfg):
                 if r.get("diagnostico"):
                     import diagnostico_fuentes
                     await diagnostico_fuentes.ejecutar(cfg, paginas[0], cliente, nichos)
+                    raise _FuenteTerminada()
+                if fuente == "redes":
+                    import scraper_redes
+                    await scraper_redes.ejecutar(cfg, paginas, escritor, cliente, nichos)
                     raise _FuenteTerminada()
                 if fuente == "directorios":
                     import scraper_directorios

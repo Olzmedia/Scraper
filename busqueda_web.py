@@ -91,8 +91,26 @@ def _resultados(pagina):
     return salida
 
 
-async def resultados(cliente, consulta):
-    """Lista de (url, título) para una consulta. [] si falla o está en pausa."""
+def _resultados_detalle(pagina):
+    """Como _resultados, pero con el texto descriptivo (snippet) de cada uno."""
+    salida = []
+    for bloque in re.split(r'class="[^"]*result__body', pagina)[1:]:
+        m = re.search(r'(<a[^>]*class="[^"]*result__a[^"]*"[^>]*>)(.*?)</a>', bloque, re.S)
+        if not m:
+            continue
+        h = re.search(r'href="([^"]+)"', m.group(1))
+        if not h:
+            continue
+        sn = re.search(r'class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</(?:a|div|td)>', bloque, re.S)
+        limpiar = lambda x: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", x))).strip()
+        salida.append((_url_real(html.unescape(h.group(1))), limpiar(m.group(2)),
+                       limpiar(sn.group(1)) if sn else ""))
+    return salida
+
+
+async def resultados(cliente, consulta, detalle=False):
+    """Lista de (url, título) — o (url, título, snippet) con detalle=True.
+    [] si falla o está en pausa."""
     global _PAUSA_HASTA
     if not cliente or time.time() < _PAUSA_HASTA:
         return []
@@ -110,7 +128,31 @@ async def resultados(cliente, consulta):
         log.warning("  ⚠ El buscador web pidió verificación: pauso la búsqueda web 10 min "
                     "(lo demás sigue).")
         return []
-    return _resultados(pagina)
+    return _resultados_detalle(pagina) if detalle else _resultados(pagina)
+
+
+PORTALES_EMPLEO = ("computrabajo", "elempleo", "indeed.", "linkedin.com/jobs", "infojobs",
+                   "bumeran", "magneto365", "trabajando.", "opcionempleo", "jooble",
+                   "glassdoor", "empleate", "hiring.cafe", "getonbrd", "tecnoempleo")
+RE_ROL_MKT = re.compile(r"marketing|mercadeo|community manager|redes sociales|social media|"
+                        r"dise[nñ]ador|contenido digital|e-?commerce|desarrollador web|"
+                        r"p[aá]gina web|publicidad digital", re.I)
+
+
+async def vacantes_marketing(cliente, nombre, destino):
+    """Título de una vacante de marketing/digital publicada por el negocio, o ''."""
+    from alojamientos import coincide
+    ciudad = destino.split(",")[0].strip()
+    consulta = (f'"{nombre}" empleo (marketing OR "community manager" OR "redes sociales" '
+                f'OR diseñador) {ciudad}')
+    for url, titulo, snippet in await resultados(cliente, consulta, detalle=True):
+        if not any(p in url.lower() for p in PORTALES_EMPLEO):
+            continue
+        texto = f"{titulo} {snippet}"
+        if RE_ROL_MKT.search(texto) and (coincide(nombre, titulo, 0.5) or
+                                         nombre.lower() in texto.lower()):
+            return titulo[:90]
+    return ""
 
 
 async def buscar(cliente, nombre, destino):
