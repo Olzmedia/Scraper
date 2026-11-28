@@ -272,6 +272,7 @@ async def extraer(page, url):
         "telefono": tel,
         "gestor": gestor or ("Particular" if es_particular else ""),
         "url_fuente": url,
+        "_texto": texto[:20000],
     }
 
 

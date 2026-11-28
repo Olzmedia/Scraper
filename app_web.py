@@ -38,7 +38,8 @@ class BufferLog(logging.Handler):
 
 VISIBLES = ["nombre", "categoria", "score", "telefono", "whatsapp", "email",
             "sitio_web", "direccion", "zona", "fuente", "contactar_via", "mascotas",
-            "gestor", "origen_contacto", "url_fuente"]
+            "gestor", "origen_contacto", "url_fuente", "servicio_sugerido", "oportunidad",
+            "problemas_web", "puntaje_mascotas"]
 
 
 def _stats_de(leads):
@@ -191,6 +192,19 @@ class Api:
                         "target_por_nicho": int(c.get("target", 50)),
                         "solo_mascotas": bool(c.get("solo_mascotas", True)),
                         "airbnb_min_anuncios": int(c.get("min_anuncios", 3) or 0)}
+        elif fuente == "directorios":
+            nichos = [n for n in c.get("nichos", []) if n.strip()]
+            ciudades = [x.strip() for x in (c.get("ciudades_txt") or "").splitlines()
+                        if x.strip()]
+            portales = [x.strip() for x in (c.get("portales_txt") or "").splitlines()
+                        if x.strip()]
+            if not nichos:
+                raise ValueError("Agrega al menos un nicho.")
+            if not ciudades:
+                raise ValueError("Agrega al menos una ciudad (ej: Bogotá, Colombia).")
+            busqueda = {"fuente": "directorios", "nichos": nichos, "ciudades": ciudades,
+                        "portales": portales, "zonas": [], "grilla": {"usar": False},
+                        "target_por_nicho": int(c.get("target", 50))}
         else:
             nichos = [n for n in c.get("nichos", []) if n.strip()]
             if not nichos:
@@ -198,8 +212,10 @@ class Api:
             busqueda = {"fuente": "google_maps", "nichos": nichos,
                         "zoom": c.get("zoom", "14z"),
                         "target_por_nicho": int(c.get("target", 100))}
+        objetivo = c.get("objetivo") or "general"
+        busqueda["objetivo"] = objetivo
         if busqueda["fuente"] != "google_maps":
-            pass  # los destinos ya están definidos arriba
+            pass  # destinos / ciudades ya definidos arriba
         elif c.get("usar_grilla"):
             busqueda["grilla"] = {"usar": True,
                                   "centro_lat": float(c["clat"]),
@@ -237,6 +253,7 @@ class Api:
                            "extraer_redes": bool(c.get("redes", True)),
                            "buscar_en_maps": bool(c.get("buscar_maps", True)),
                            "busqueda_web": bool(c.get("busqueda_web", True)),
+                           "auditar_web": bool(c.get("auditar_web", objetivo == "olz")),
                            "timeout_web_seg": 10},
             "salida": {"archivo_excel": pf.ruta_excel(self.perfil),
                        "carpeta_temp": pf.carpeta_temp(self.perfil)},
@@ -268,6 +285,35 @@ class Api:
             finally:
                 self.corriendo = False
                 motor.ON_LEAD = None
+
+        self.hilo = threading.Thread(target=tarea, daemon=True)
+        self.hilo.start()
+        return {"ok": True}
+
+    def probar_fuente(self, c):
+        """Prueba corta contra el sitio real; escribe el resultado en el Registro."""
+        if self.corriendo:
+            return {"error": "Ya hay un proceso en curso."}
+        if not motor.navegador_instalado():
+            return {"error": "Primero instala el navegador."}
+        try:
+            cfg = self._construir_cfg(c)
+        except (ValueError, KeyError, TypeError) as e:
+            return {"error": str(e)}
+        cfg["rendimiento"]["diagnostico"] = True
+        cfg["rendimiento"]["concurrencia"] = 1
+        self.log_lines.clear()
+        motor.PARAR.clear()
+        motor.ON_LEAD = None
+        self.corriendo = True
+
+        def tarea():
+            try:
+                asyncio.run(motor.run(cfg))
+            except Exception as e:
+                self.log_lines.append(f"ERROR: {e}")
+            finally:
+                self.corriendo = False
 
         self.hilo = threading.Thread(target=tarea, daemon=True)
         self.hilo.start()
@@ -345,6 +391,21 @@ class Api:
             pass
         return {"ok": True}
 
+    # ---------- seguimiento por etapas ----------
+    def seguimiento_get(self):
+        try:
+            return pf.cargar_seguimiento(self.perfil)
+        except Exception:
+            return {}
+
+    def seguimiento_set(self, seg):
+        try:
+            pf.guardar_seguimiento(self.perfil, seg or {})
+        except Exception as e:
+            self.log_lines.append(f"No se pudo guardar el seguimiento: {e}")
+            return {"ok": False}
+        return {"ok": True}
+
     # ---------- plantillas de mensaje ----------
     def mensajes_get(self):
         try:
@@ -382,6 +443,33 @@ class Api:
         return {"ok": True}
 
     # ---------- exportar ----------
+    def _hoja_seguimiento(self, archivo):
+        """Agrega al Excel una hoja con la etapa y el permiso de cada lead."""
+        from openpyxl import load_workbook
+        from openpyxl.styles import Font, PatternFill
+        seg = pf.cargar_seguimiento(self.perfil)
+        leads = {l.get("url_maps"): l for l in pf.cargar_leads(self.perfil)}
+        wb = load_workbook(archivo)
+        ws = wb.create_sheet("Seguimiento", 1)
+        cab = ["Nombre", "Fuente", "Zona", "Etapa", "Fecha etapa", "Permiso: fecha",
+               "Permiso: canal", "Permiso: persona", "Nota", "Teléfono", "WhatsApp", "Email"]
+        ws.append(cab)
+        for c in ws[1]:
+            c.font = Font(bold=True, color="0A0B0F")
+            c.fill = PatternFill("solid", fgColor="F6C200")
+        for url, l in leads.items():
+            s = seg.get(url, {})
+            p = s.get("permiso") or {}
+            ws.append([l.get("nombre", ""), l.get("fuente", "") or "Google Maps",
+                       l.get("zona", ""), _etiqueta_etapa(s.get("etapa")),
+                       s.get("fecha", ""), p.get("fecha", ""), p.get("canal", ""),
+                       p.get("persona", ""), p.get("nota", ""), l.get("telefono", ""),
+                       l.get("whatsapp", ""), l.get("email", "")])
+        for col, w in zip("ABCDEFGHIJKL", (34, 12, 18, 18, 17, 17, 14, 20, 36, 18, 18, 30)):
+            ws.column_dimensions[col].width = w
+        ws.freeze_panes = "A2"
+        wb.save(archivo)
+
     def exportar(self, ruta=None):
         tmp = pf.carpeta_temp(self.perfil)
         if not os.path.isdir(tmp) or not os.listdir(tmp):
@@ -392,10 +480,18 @@ class Api:
         archivo = os.path.join(destino_dir, f"leads_{pf._slug(self.perfil)}.xlsx")
         try:
             motor.construir_excel(tmp, archivo)
+            self._hoja_seguimiento(archivo)
             return {"ok": True, "ruta": archivo}
         except Exception as e:
             self.log_lines.append(f"Error al exportar: {e}")
             return {"ok": False}
+
+
+def _etiqueta_etapa(e):
+    return {"por_contactar": "Por contactar", "contactado": "Contactado",
+            "seguimiento": "Seguimiento enviado", "respondio": "Respondió",
+            "acepto": "Aceptó", "publicado": "Publicado",
+            "rechazo": "Rechazó"}.get(e or "por_contactar", e)
 
 
 def main():

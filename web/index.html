@@ -86,7 +86,7 @@
   .ib{background:var(--card);border:1px solid var(--border);color:var(--ink);border-radius:10px;padding:9px 11px;font-size:12px;cursor:pointer;font-weight:600;white-space:nowrap;transition:border-color .15s,color .15s}
   .ib:hover{border-color:var(--brand);color:var(--brand)}.ib.danger:hover{border-color:var(--red);color:var(--red)}
   .gbox{border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:6px;background:var(--card)}.gbox.off{opacity:.4;pointer-events:none}
-  #bloqueAloj.off,#bloqueMaps.off{display:none}
+  #bloqueAloj.off,#bloqueMaps.off,#bloqueDir.off,#bloqueNichos.off,#bloqueEnriq.off{display:none}
   .prudente{background:color-mix(in srgb,var(--brand) 7%,transparent);border:1px solid color-mix(in srgb,var(--brand) 28%,transparent);border-radius:12px;padding:12px 13px;margin:14px 0}
   .prudente .h{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:6px;display:flex;align-items:center;gap:6px}
   .prudente .d{font-size:11px;color:var(--muted);line-height:1.5}
@@ -267,6 +267,20 @@
   .card h3::before,.aj-card h3::before{content:"// ";color:var(--faint);font-weight:400}
   .sw{border-radius:6px}.bgsw{border-radius:6px}.tbtn{border-radius:6px}
   .bdg-src{border:1px solid var(--border);color:var(--muted);background:transparent}
+  select.etapa{width:auto;font-family:var(--mono);font-size:11px;padding:5px 8px;border-radius:4px}
+  select.e-contactado,select.e-seguimiento{border-color:rgba(0,212,212,.4);color:var(--cyan)}
+  select.e-respondio{border-color:rgba(246,194,0,.45);color:var(--brand)}
+  select.e-acepto,select.e-publicado{border-color:rgba(63,209,139,.45);color:var(--green)}
+  select.e-rechazo{color:var(--faint)}
+  .insistir{font-family:var(--mono);font-size:10.5px;color:var(--brand);margin-top:4px}
+  tr.ok-row{box-shadow:inset 3px 0 0 var(--green)}
+  .extra{margin-top:5px;display:flex;gap:5px;flex-wrap:wrap}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:center;justify-content:center}
+  .modal .box{width:440px;background:var(--card);border:1px solid var(--border2);border-radius:10px;overflow:hidden}
+  .modal .bar{font-family:var(--mono);font-size:11px;color:var(--faint);padding:9px 12px 9px 60px;border-bottom:1px solid var(--border);
+    background-color:#0E1016;background-image:radial-gradient(circle at 16px 50%,#E84040 4px,transparent 4.5px),radial-gradient(circle at 30px 50%,#F6C200 4px,transparent 4.5px),radial-gradient(circle at 44px 50%,#3FD18B 4px,transparent 4.5px);background-repeat:no-repeat}
+  .modal .in{padding:16px 18px}
+  .modal .in h4{margin:0 0 4px;font-family:var(--mono);font-size:14px}.modal .in p{margin:0 0 14px;color:var(--muted);font-size:12px}
   .cbtn:not(.wa):not(.mail){border:1px solid var(--border2);color:var(--ink);background:var(--bg)}
   .cbtn:not(.wa):not(.mail):hover{border-color:var(--brand);color:var(--brand)}
 
@@ -311,27 +325,49 @@
   <!-- ===== CONFIG ===== -->
   <aside class="cfg">
     <h2>Configuración de búsqueda</h2>
+    <div class="field"><label>Objetivo</label>
+      <select id="objetivo" onchange="cambiarObjetivo()">
+        <option value="olz">Clientes para OLZ Media</option>
+        <option value="colabella">Aliados para Colabella (pet-friendly)</option>
+        <option value="general">General</option>
+      </select></div>
     <div class="field"><label>Fuente</label>
       <select id="fuente" onchange="cambiarFuente()">
         <option value="google_maps">Google Maps (negocios)</option>
+        <option value="directorios">Directorios de empresas (Páginas Amarillas, Cylex…)</option>
         <option value="booking">Booking · alojamientos pet-friendly</option>
         <option value="airbnb">Airbnb · alojamientos pet-friendly</option>
       </select></div>
     <div id="bloqueAloj" class="off">
-      <div class="field"><label>Destinos (uno por línea)</label><textarea id="destinos"></textarea></div>
+      <div class="field"><label>Destinos (uno por línea)</label>
+        <div class="row" style="margin-bottom:6px"><select id="presetDestinos"><option value="">— destinos predefinidos —</option></select>
+        <button class="ib" onclick="ponerDestinos()">Poner</button></div>
+        <textarea id="destinos"></textarea></div>
       <label class="check"><input type="checkbox" id="soloMascotas" checked> Solo los que aceptan mascotas</label>
-      <label class="check"><input type="checkbox" id="buscarMaps" checked> Buscar contactos en Google Maps</label>
-      <label class="check"><input type="checkbox" id="busquedaWeb" checked> Si no está en Maps, buscar su web / Instagram</label>
       <div class="field" id="campoMinAnuncios"><label>Airbnb: buscar contacto si el anfitrión tiene ≥ N anuncios</label><input id="minAnuncios" value="3"></div>
       <div class="d" style="font-size:12px;color:var(--muted);margin:4px 0 10px">Booking y Airbnb no muestran teléfono ni email: se busca el mismo negocio (o su gestor) en Google Maps y, si no aparece, su web o Instagram. En Airbnb, los anfitriones particulares quedan solo con el enlace del anuncio (no se buscan datos personales).</div>
     </div>
-    <div id="bloqueMaps">
+    <div id="bloqueNichos">
     <div class="field"><label>Plantillas de nichos</label>
       <div class="row"><select id="plantilla"><option value="">— categoría —</option></select>
       <button class="ib" onclick="cargarPlantilla(false)">Poner</button>
       <button class="ib" onclick="cargarPlantilla(true)">+</button></div></div>
     <div class="field"><label>Nichos (sinónimos con | )</label><textarea id="nichos"></textarea></div>
-    <div class="field"><label>Zonas (Nombre, lat, lng)</label><textarea id="zonas"></textarea></div>
+    </div>
+    <div id="bloqueDir" class="off">
+      <div class="field"><label>País (carga ciudades y portales)</label>
+        <div class="row"><select id="presetPais"><option value="">— país —</option></select>
+        <button class="ib" onclick="ponerPais()">Poner</button></div></div>
+      <div class="field"><label>Ciudades (una por línea)</label><textarea id="ciudades"></textarea></div>
+      <div class="field"><label>Portales (uno por línea)</label><textarea id="portales" style="min-height:52px"></textarea></div>
+      <div class="d" style="font-size:12px;color:var(--muted);margin:0 0 10px">Busca cada nicho en los directorios y lee los datos que publican (nombre, teléfono, web). Si falta el teléfono lo busca en Google Maps; si falta la web, en internet.</div>
+    </div>
+    <div id="bloqueMaps">
+    <div class="field"><label>Zonas (Nombre, lat, lng)</label>
+      <div class="row" style="margin-bottom:6px"><select id="presetZonas"><option value="">— zonas predefinidas —</option></select>
+      <button class="ib" onclick="ponerZonas(false)">Poner</button>
+      <button class="ib" onclick="ponerZonas(true)">+</button></div>
+      <textarea id="zonas"></textarea></div>
     <label class="check"><input type="checkbox" id="usarGrilla"> Usar cuadrícula automática</label>
     <div class="gbox off" id="gridBox">
       <div class="row"><div class="field"><label>Centro lat</label><input id="clat" value="4.4389"></div>
@@ -341,10 +377,16 @@
     <div class="field"><label>Zoom</label>
       <select id="zoom"><option>12z</option><option>13z</option><option selected>14z</option><option>15z</option></select></div>
     </div>
+    <div id="bloqueEnriq" class="off">
+      <label class="check"><input type="checkbox" id="buscarMaps" checked> Buscar contactos en Google Maps</label>
+      <label class="check"><input type="checkbox" id="busquedaWeb" checked> Si no hay web, buscarla en internet / Instagram</label>
+      <button class="btn btn-ghost" id="btnProbar" onclick="probarFuente()" style="margin:6px 0 12px">🔍 probar fuente (no guarda leads)</button>
+    </div>
     <div class="field"><label id="lblTarget">Leads/nicho</label><input id="target" value="100"></div>
     <div class="field"><label>Concurrencia</label><input id="conc" value="2"></div>
     <label class="check"><input type="checkbox" id="email" checked> Extraer email</label>
     <label class="check"><input type="checkbox" id="redes" checked> Extraer WhatsApp / redes</label>
+    <label class="check"><input type="checkbox" id="auditarWeb" checked> Auditar webs (oportunidad OLZ)</label>
     <div class="prudente"><div class="h">Anti-captcha</div>
       <label class="check"><input type="checkbox" id="prudente"> Modo prudente (1 pestaña, lento)</label>
       <label class="check"><input type="checkbox" id="persistente" checked> Sesión persistente</label>
@@ -383,13 +425,16 @@
         <span class="pill" id="pWa" onclick="togglePill('pWa')">Con WhatsApp</span>
         <span class="pill" id="pMail" onclick="togglePill('pMail')">Email válido</span>
         <span class="pill" id="pSinWeb" onclick="togglePill('pSinWeb')">Sin web</span>
-        <span class="pill" id="pPend" onclick="togglePill('pPend')">Pendientes</span>
+        <span class="pill" id="pPend" onclick="togglePill('pPend')">Por contactar</span>
+        <span class="pill" id="pIns" onclick="togglePill('pIns')">🔔 Toca insistir <b id="nIns">0</b></span>
+        <span class="pill" id="pOpo" onclick="togglePill('pOpo')">Oportunidad alta</span>
+        <select id="fEtapa" onchange="render()" style="width:auto"><option value="">Todas las etapas</option></select>
         <span id="hojaAviso2" style="font-size:11px;color:var(--muted);margin-left:auto"></span>
       </div>
       <div class="tablewrap">
         <table><thead><tr>
           <th onclick="ordenar('score')">Score</th><th onclick="ordenar('nombre')">Negocio</th>
-          <th>Teléfono</th><th>WhatsApp</th><th>Email</th><th>Web</th><th>Actividad</th><th>Zona</th><th>Contactar</th><th></th>
+          <th>Teléfono</th><th>WhatsApp</th><th>Email</th><th>Web</th><th>Actividad</th><th>Zona</th><th>Contactar</th><th onclick="ordenar('_etapa')">Etapa</th>
         </tr></thead><tbody id="tbody"></tbody></table>
         <div class="empty" id="vacio"><div class="big">📭</div><div class="emsg"><span class="c">$</span> leads --listar<br><span class="d">→ aún no hay leads.</span><br><span class="d">→ configura tu búsqueda y pulsa</span> <b>$ iniciar</b></div></div>
       </div>
@@ -431,7 +476,12 @@
         <p style="font-size:12px;color:var(--muted);margin-top:12px">Estos colores se guardan para el perfil actual.</p>
       </div>
       <div class="aj-card"><h3>💬 Plantillas de mensaje</h3>
-        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para insertar el nombre del negocio. También sirven {zona} y {categoria}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para el nombre del negocio. También: {zona}, {categoria}, <b>{detalle}</b> (una frase concreta: su política de mascotas o lo que le falta a su web), <b>{servicio}</b> (servicio OLZ sugerido), {problema_web}, {mascotas}, {web}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
+        <div class="lbl2">Plantillas listas</div>
+        <div class="row" style="margin-bottom:14px"><select id="msjPreset"><option value="">— elegir —</option>
+          <option value="colabella">Colabella · invitar alojamiento/negocio pet-friendly</option>
+          <option value="olz">OLZ Media · ofrecer servicio según su web</option></select>
+          <button class="ib" onclick="aplicarPresetMsj()">Usar</button></div>
         <div class="lbl2">Mensaje de WhatsApp</div>
         <textarea id="msjWa" style="min-height:70px;margin-bottom:14px" oninput="guardarMensajes()"></textarea>
         <div class="lbl2">Enviar correos con</div>
@@ -444,6 +494,15 @@
         <input id="msjAsunto" style="margin-bottom:14px" oninput="guardarMensajes()">
         <div class="lbl2">Cuerpo del correo</div>
         <textarea id="msjCuerpo" style="min-height:100px" oninput="guardarMensajes()"></textarea>
+        <div class="lbl2" style="margin-top:18px">Segundo mensaje (si no responden)</div>
+        <div class="row" style="align-items:center;margin-bottom:10px"><span style="font-size:12px;color:var(--muted)">Recordar a los</span>
+          <input id="diasRec" style="width:60px" oninput="guardarMensajes()"><span style="font-size:12px;color:var(--muted)">días sin respuesta</span></div>
+        <div class="lbl2">WhatsApp de seguimiento</div>
+        <textarea id="msjWaSeg" style="min-height:60px;margin-bottom:14px" oninput="guardarMensajes()"></textarea>
+        <div class="lbl2">Asunto de seguimiento</div>
+        <input id="msjAsuntoSeg" style="margin-bottom:14px" oninput="guardarMensajes()">
+        <div class="lbl2">Correo de seguimiento</div>
+        <textarea id="msjCuerpoSeg" style="min-height:80px" oninput="guardarMensajes()"></textarea>
         <div style="font-size:11px;color:var(--green);margin-top:8px" id="msjMsg"></div>
       </div>
       <div class="aj-card"><h3>👤 Perfil</h3>
@@ -459,9 +518,19 @@
 </div>
 
 <script src="chart.umd.min.js"></script>
+<div class="modal hide" id="modalPermiso"><div class="box">
+  <div class="bar">lead@scraper — registrar permiso</div>
+  <div class="in"><h4>✓ <span id="permNombre"></span> aceptó</h4>
+    <p>Queda guardado con fecha y hora: es tu respaldo de que el negocio autorizó aparecer (Ley 172-13 / 1581).</p>
+    <input type="hidden" id="permUrl">
+    <div class="field"><label>Canal</label><select id="permCanal"><option>WhatsApp</option><option>Correo</option><option>Llamada</option><option>Presencial</option><option>Formulario web</option></select></div>
+    <div class="field"><label>Quién autorizó (nombre y cargo)</label><input id="permPersona" placeholder="ej: Ana Pérez, gerente"></div>
+    <div class="field"><label>Nota</label><textarea id="permNota" placeholder="ej: aceptó aparecer con descuento 10% para miembros"></textarea></div>
+    <div class="row"><button class="btn btn-ghost" onclick="cerrarPermiso()">cancelar</button><button class="btn btn-primary" onclick="guardarPermiso()">$ guardar permiso</button></div>
+  </div></div></div>
 <script>
 let LEADS=[],LOG_LEN=0,orden={campo:"score",desc:true},perfilActual="",seccion="leads";
-const pills={pWa:false,pMail:false,pSinWeb:false,pPend:false};const contactados=new Set();let charts={};
+const pills={pWa:false,pMail:false,pSinWeb:false,pPend:false,pIns:false,pOpo:false};const contactados=new Set();let charts={};
 let tema={acento:0,fondo:0,terminal:false};
 const ACENTOS=[['#F6C200','#F07820'],['#8b5cf6','#6366f1'],['#06b6d4','#14b8a6'],['#ec4899','#f43f5e'],['#22c55e','#16a34a'],['#f97316','#ef4444'],['#3b82f6','#2563eb'],['#14b8a6','#0d9488'],['#eab308','#f59e0b'],['#a855f7','#7c3aed'],['#10b981','#059669'],['#f43f5e','#e11d48'],['#0ea5e9','#0284c7']];
 const FONDOS=[['#0A0B0F','#11131A'],['#0f1117','#171a23'],['#000000','#0d0d0d'],['#0a1628','#122036'],['#160f1f','#1e1430'],['#0a1410','#111f18'],['#141210','#1e1a15'],['#0d1220','#141b2e'],['#1a0f14','#241521'],['#101418','#181d24']];
@@ -516,7 +585,8 @@ async function quitarFoto(){await api().quitar_foto();pintarAvatar('');}
 /* ---- init ---- */
 async function init(){
  try{
-  initSwatches();
+  initSwatches();initPresets();
+  app.appendChild(document.getElementById('modalPermiso'));  // hereda los colores del tema
   try{if(localStorage.getItem('compacto')==='1'){app.classList.add('compacto');document.getElementById('btnCompacto').classList.add('on');}}catch(e){}
   try{if(localStorage.getItem('nav_hidden')==='1')app.classList.add('nav-hidden');
       if(localStorage.getItem('cfg_hidden')==='1')app.classList.add('cfg-hidden');}catch(e){}
@@ -529,7 +599,7 @@ async function init(){
   aplicarConfig(i.config);document.getElementById('carpeta').value=i.export_dir||'';
   tema=Object.assign({acento:0,fondo:0,terminal:false},i.tema||{});aplicarTema();
   pintarAvatar(i.foto||'');
-  const sel=await api().seleccionar_perfil(i.perfil);LEADS=sel.leads||[];await cargarHoja();await cargarContactados();await cargarMensajes();await cargarEnviados();refrescarNichos();render();poll();
+  const sel=await api().seleccionar_perfil(i.perfil);LEADS=sel.leads||[];await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarEnviados();refrescarNichos();render();poll();
  }catch(e){console.error('init:',e);}
  finally{quitarSplash();}
 }
@@ -568,10 +638,45 @@ function leerConfig(){return{
   modo_prueba:document.getElementById('modoprueba').checked,
   fuente:document.getElementById('fuente').value,destinos_txt:document.getElementById('destinos').value,
   solo_mascotas:document.getElementById('soloMascotas').checked,buscar_maps:document.getElementById('buscarMaps').checked,busqueda_web:document.getElementById('busquedaWeb').checked,
-  min_anuncios:document.getElementById('minAnuncios').value};}
-function cambiarFuente(){const f=document.getElementById('fuente').value;const aloj=f!=='google_maps';
+  min_anuncios:document.getElementById('minAnuncios').value,
+  objetivo:document.getElementById('objetivo').value,auditar_web:document.getElementById('auditarWeb').checked,
+  ciudades_txt:document.getElementById('ciudades').value,portales_txt:document.getElementById('portales').value};}
+/* ===== presets de zonas, destinos y países ===== */
+const ZONAS_PRESET={
+ "República Dominicana":["Santo Domingo Centro, 18.4861, -69.9312","Santo Domingo Este, 18.4880, -69.8570","Santiago, 19.4517, -70.6970","Punta Cana, 18.5601, -68.3725","Puerto Plata, 19.7934, -70.6884","La Romana, 18.4273, -68.9728","Las Terrenas, 19.3170, -69.5436"],
+ "Colombia":["Bogotá, 4.7110, -74.0721","Medellín, 6.2442, -75.5812","Cali, 3.4516, -76.5320","Barranquilla, 10.9685, -74.7813","Cartagena, 10.3910, -75.4794","Bucaramanga, 7.1193, -73.1227","Ibagué, 4.4389, -75.2322"],
+ "Panamá":["Ciudad de Panamá, 8.9824, -79.5199","San Miguelito, 9.0333, -79.5000","David, 8.4273, -82.4309","Colón, 9.3592, -79.9014"],
+ "Venezuela":["Caracas, 10.4806, -66.9036","Maracaibo, 10.6427, -71.6125","Valencia, 10.1620, -68.0077","Barquisimeto, 10.0678, -69.3474"],
+ "España":["Madrid, 40.4168, -3.7038","Barcelona, 41.3874, 2.1686","Valencia, 39.4699, -0.3763","Sevilla, 37.3891, -5.9845","Málaga, 36.7213, -4.4214"]};
+const DESTINOS_PRESET={
+ "República Dominicana (principales)":["Santo Domingo, República Dominicana","Punta Cana, República Dominicana","Santiago de los Caballeros, República Dominicana","Puerto Plata, República Dominicana","Samaná, República Dominicana","Las Terrenas, República Dominicana","La Romana, República Dominicana","Jarabacoa, República Dominicana"],
+ "Santo Domingo":["Santo Domingo, República Dominicana"],
+ "Costa este RD (playas)":["Punta Cana, República Dominicana","Bávaro, República Dominicana","Bayahíbe, República Dominicana","Juan Dolio, República Dominicana"]};
+const PAISES={"Colombia":{c:["Bogotá, Colombia","Medellín, Colombia","Cali, Colombia","Barranquilla, Colombia"],p:["paginasamarillas.com.co"]},
+ "Panamá":{c:["Ciudad de Panamá, Panamá","David, Panamá"],p:["paginasamarillas.com.pa"]},
+ "República Dominicana":{c:["Santo Domingo, República Dominicana","Santiago, República Dominicana","Punta Cana, República Dominicana"],p:["paginasamarillas.com.do"]},
+ "España":{c:["Madrid, España","Barcelona, España","Valencia, España"],p:["paginasamarillas.es","cylex-espana.es"]},
+ "Venezuela":{c:["Caracas, Venezuela","Maracaibo, Venezuela","Valencia, Venezuela"],p:["cylex.com.ve","guiavenezuela.com.ve"]}};
+function initPresets(){const f=(id,obj)=>{const s=document.getElementById(id);Object.keys(obj).forEach(k=>{const o=document.createElement('option');o.textContent=k;s.appendChild(o);});};
+  f('presetZonas',ZONAS_PRESET);f('presetDestinos',DESTINOS_PRESET);f('presetPais',PAISES);}
+function ponerZonas(sumar){const k=document.getElementById('presetZonas').value;if(!k)return;const t=document.getElementById('zonas');
+  t.value=(sumar&&t.value.trim()?t.value.trim()+'\n':'')+ZONAS_PRESET[k].join('\n');document.getElementById('usarGrilla').checked=false;document.getElementById('gridBox').classList.add('off');}
+function ponerDestinos(){const k=document.getElementById('presetDestinos').value;if(k)document.getElementById('destinos').value=DESTINOS_PRESET[k].join('\n');}
+function ponerPais(){const k=document.getElementById('presetPais').value;if(!k)return;
+  document.getElementById('ciudades').value=PAISES[k].c.join('\n');document.getElementById('portales').value=PAISES[k].p.join('\n');}
+function cambiarObjetivo(){const o=document.getElementById('objetivo').value;
+  document.getElementById('auditarWeb').checked=o==='olz';
+  const f=document.getElementById('fuente');
+  if(o==='colabella'&&f.value==='directorios'){f.value='booking';cambiarFuente();}
+  render();}
+async function probarFuente(){const r=await api().probar_fuente(leerConfig());
+  if(r&&r.error){alert(r.error);return;}irSeccion('registro');}
+function cambiarFuente(){const f=document.getElementById('fuente').value;const aloj=f==='booking'||f==='airbnb',dir=f==='directorios';
   document.getElementById('bloqueAloj').classList.toggle('off',!aloj);
-  document.getElementById('bloqueMaps').classList.toggle('off',aloj);
+  document.getElementById('bloqueDir').classList.toggle('off',!dir);
+  document.getElementById('bloqueNichos').classList.toggle('off',aloj);
+  document.getElementById('bloqueMaps').classList.toggle('off',f!=='google_maps');
+  document.getElementById('bloqueEnriq').classList.toggle('off',f==='google_maps');
   document.getElementById('campoMinAnuncios').style.display=f==='airbnb'?'':'none';
   document.getElementById('lblTarget').textContent=aloj?'Alojamientos/destino':'Leads/nicho';}
 function aplicarConfig(c){c=c||{};
@@ -586,6 +691,10 @@ function aplicarConfig(c){c=c||{};
   document.getElementById('prudente').checked=!!c.modo_prudente;document.getElementById('persistente').checked=c.sesion_persistente!==false;
   document.getElementById('modoprueba').checked=!!c.modo_prueba;
   document.getElementById('fuente').value=c.fuente||'google_maps';
+  document.getElementById('objetivo').value=c.objetivo||'olz';
+  document.getElementById('auditarWeb').checked=c.auditar_web!==undefined?!!c.auditar_web:(c.objetivo||'olz')==='olz';
+  document.getElementById('ciudades').value=c.ciudades_txt!==undefined?c.ciudades_txt:PAISES['Colombia'].c.join('\n');
+  document.getElementById('portales').value=c.portales_txt!==undefined?c.portales_txt:PAISES['Colombia'].p.join('\n');
   document.getElementById('destinos').value=c.destinos_txt!==undefined?c.destinos_txt:"Santo Domingo, República Dominicana";
   document.getElementById('soloMascotas').checked=c.solo_mascotas!==false;
   document.getElementById('buscarMaps').checked=c.buscar_maps!==false;
@@ -597,7 +706,7 @@ async function cambiarPerfil(){await api().guardar_config(leerConfig());
   const n=document.getElementById('selPerfil').value;const r=await api().seleccionar_perfil(n);
   perfilActual=n;aplicarConfig(r.config);document.getElementById('carpeta').value=r.export_dir||'';
   tema=Object.assign({acento:0,fondo:0,terminal:false},r.tema||{});aplicarTema();pintarAvatar(r.foto||'');
-  LEADS=r.leads||[];contactados.clear();await cargarHoja();await cargarContactados();await cargarMensajes();await cargarEnviados();refrescarNichos();render();if(seccion==='hoja')renderHoja();}
+  LEADS=r.leads||[];contactados.clear();await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarEnviados();refrescarNichos();render();if(seccion==='hoja')renderHoja();}
 async function nuevoPerfil(){const n=prompt("Nombre del nuevo perfil:");if(!n)return;
   const r=await api().crear_perfil(n);if(r.error){alert(r.error);return;}llenarPerfiles(r.perfiles,r.perfil);perfilActual=r.perfil;
   aplicarConfig({});tema={acento:0,fondo:0,terminal:false};aplicarTema();pintarAvatar('');LEADS=[];render();}
@@ -654,17 +763,21 @@ function render(){const q=document.getElementById('buscar').value.toLowerCase();
   let rows=LEADS.filter(l=>{if(q&&!(`${l.nombre} ${l.categoria}`.toLowerCase().includes(q)))return false;
     if(fn&&(l._nicho||l.categoria)!==fn)return false;if(pills.pWa&&!l.whatsapp)return false;
     if(pills.pMail&&l.email_estado!=='válido')return false;if(pills.pSinWeb&&!l.sin_web)return false;
-    if(pills.pPend&&contactados.has(l.url_maps))return false;return true;});
+    const u=l.url_maps;if(pills.pPend&&etapa(u)!=='por_contactar')return false;
+    if(pills.pIns&&!tocaInsistir(u))return false;if(pills.pOpo&&!(parseFloat(l.oportunidad||0)>=6))return false;
+    const fe=document.getElementById('fEtapa').value;if(fe&&etapa(u)!==fe)return false;return true;});
+  rows.forEach(l=>l._etapa=ETAPAS.findIndex(e=>e[0]===etapa(l.url_maps)));
+  const ni=LEADS.filter(l=>tocaInsistir(l.url_maps)).length;const nb=document.getElementById('nIns');if(nb)nb.textContent=ni;
   rows.sort((a,b)=>{let x=a[orden.campo],y=b[orden.campo];if(orden.campo==='score'){x=parseFloat(x||0);y=parseFloat(y||0);}else{x=(x||'').toString().toLowerCase();y=(y||'').toString().toLowerCase();}return(x<y?-1:x>y?1:0)*(orden.desc?-1:1);});
   document.getElementById('vacio').style.display=rows.length?'none':'block';
   const MAX=250,total=rows.length,visibles=rows.slice(0,MAX);
-  document.getElementById('tbody').innerHTML=visibles.map(l=>{const sc=parseFloat(l.score||0);const cls=sc>=5?'s-hi':sc>=3?'s-md':'s-lo';const done=contactados.has(l.url_maps)?'done':'';
+  document.getElementById('tbody').innerHTML=visibles.map(l=>{const sc=parseFloat(l.score||0);const cls=sc>=5?'s-hi':sc>=3?'s-md':'s-lo';const et=etapa(l.url_maps);const done=(et==='publicado'||et==='rechazo')?'done':et==='acepto'?'ok-row':'';
     return `<tr class="${done}"><td><span class="score ${cls}">${l.score||0}</span></td>
-      <td><div class="name">${esc(l.nombre)}</div><div class="cat">${l.fuente?`<span class="bdg bdg-src">${esc(l.fuente)}</span> `:''}${esc(l.categoria)}${l.mascotas?` · 🐾 ${esc(l.mascotas.slice(0,60))}`:''}${l.gestor&&l.gestor!=='Particular'?` · gestor: ${esc(l.gestor)}`:''}${l.origen_contacto?` · vía ${esc(l.origen_contacto)}`:''}</div></td>
+      <td><div class="name">${esc(l.nombre)}</div><div class="cat">${l.fuente?`<span class="bdg bdg-src">${esc(l.fuente)}</span> `:''}${esc(l.categoria)}${l.mascotas?` · 🐾 ${esc(l.mascotas.slice(0,60))}`:''}${l.gestor&&l.gestor!=='Particular'?` · gestor: ${esc(l.gestor)}`:''}${l.origen_contacto?` · vía ${esc(l.origen_contacto)}`:''}</div>${extraLead(l)}</td>
       <td>${tel(l.telefono)}</td><td>${waC(l.whatsapp)}</td><td>${mailc(l)}</td><td>${webc(l)}</td>
       <td>${actc(l.actividad)}</td><td>${esc(l.zona)}</td>
       <td>${contactoBtns(l)}</td>
-      <td><input type="checkbox" ${contactados.has(l.url_maps)?'checked':''} onchange="marcar('${esc(l.url_maps)}')"></td></tr>`;}).join('');
+      <td>${selEtapa(l)}</td></tr>`;}).join('');
   const av=document.getElementById('hojaAviso2');
   if(av)av.textContent=total>MAX?`Mostrando ${MAX} de ${total}. Usa el buscador o los filtros para acotar.`:'';}
 async function cargarContactados(){try{const l=await api().contactados_get();contactados.clear();(l||[]).forEach(u=>contactados.add(u));}catch(e){}}
@@ -675,34 +788,101 @@ async function cargarMensajes(){try{mensajes=await api().mensajes_get();}catch(e
   const w=document.getElementById('msjWa');if(w){w.value=mensajes.wa||'';
     document.getElementById('msjAsunto').value=mensajes.email_asunto||'';
     document.getElementById('msjCuerpo').value=mensajes.email_cuerpo||'';
-    document.getElementById('msjProveedor').value=mensajes.email_proveedor||'gmail';}}
+    document.getElementById('msjProveedor').value=mensajes.email_proveedor||'gmail';
+    document.getElementById('msjWaSeg').value=mensajes.wa_seg||'';document.getElementById('msjAsuntoSeg').value=mensajes.email_seg_asunto||'';
+    document.getElementById('msjCuerpoSeg').value=mensajes.email_seg_cuerpo||'';document.getElementById('diasRec').value=mensajes.dias_recordatorio||3;}}
 async function guardarMensajes(){mensajes={wa:document.getElementById('msjWa').value,
     email_asunto:document.getElementById('msjAsunto').value,email_cuerpo:document.getElementById('msjCuerpo').value,
-    email_proveedor:document.getElementById('msjProveedor').value};
+    email_proveedor:document.getElementById('msjProveedor').value,
+    wa_seg:document.getElementById('msjWaSeg').value,email_seg_asunto:document.getElementById('msjAsuntoSeg').value,
+    email_seg_cuerpo:document.getElementById('msjCuerpoSeg').value,dias_recordatorio:parseFloat(document.getElementById('diasRec').value)||3};
   await api().mensajes_set(mensajes);const m=document.getElementById('msjMsg');if(m){m.textContent='✓ Guardado';setTimeout(()=>m.textContent='',1500);}render();}
-function rellenar(txt,l){return (txt||'').replace(/\{nombre\}/g,l.nombre||'').replace(/\{zona\}/g,l.zona||'').replace(/\{categoria\}/g,l.categoria||'');}
+const PRESET_MSJ={
+ colabella:{wa:"Hola {nombre} 👋, {detalle}. Soy [TU NOMBRE] de Colabella Pet Club (colabellapetclub.com), el club de beneficios para familias con mascotas en RD. Estamos armando una sección de lugares pet-friendly para nuestros miembros y nos encantaría incluirlos, sin costo. Solo los publicamos si nos dan su permiso. ¿Le cuento cómo funciona?",
+  as:"{nombre} en la guía pet-friendly de Colabella",
+  cu:"Hola {nombre},\n\n{detalle}, por eso le escribo. Soy [TU NOMBRE] de Colabella Pet Club (colabellapetclub.com), el club de beneficios para familias con mascotas en República Dominicana.\n\nEstamos creando una sección de lugares pet-friendly para nuestros miembros y nos gustaría incluirlos, sin costo. Si además quieren ofrecer un beneficio a los miembros (un descuento o detalle), lo destacamos como aliado.\n\nSolo publicamos su información con su autorización. ¿Le interesa? Puede responder este correo o registrarse en colabellapetclub.com.\n\nSaludos,\n[TU NOMBRE]\nColabella Pet Club\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
+  wa2:"Hola {nombre}, le escribí hace unos días sobre incluirlos en la guía pet-friendly de Colabella (sin costo). ¿Pudo verlo? Si prefiere que no, me dice y no insisto 🙂",
+  as2:"Re: {nombre} en la guía pet-friendly de Colabella",
+  cu2:"Hola {nombre},\n\nLe escribo de nuevo por si mi correo anterior se perdió: nos gustaría incluirlos, sin costo, en la sección pet-friendly de Colabella Pet Club.\n\n¿Les interesa? Con una respuesta corta basta.\n\nGracias,\n[TU NOMBRE]\n\nSi prefiere no recibir más mensajes, responda «NO»."},
+ olz:{wa:"Hola {nombre} 👋, {detalle}. Soy [TU NOMBRE] de OLZ Media (olzmedia.com): diseñamos, desarrollamos y mantenemos páginas web, tiendas virtuales y chatbots con IA para empresas. Para ustedes lo que más impacto tendría es: {servicio}. ¿Le comparto una propuesta corta, sin compromiso?",
+  as:"{nombre}: {servicio}",
+  cu:"Hola {nombre},\n\n{detalle}. Soy [TU NOMBRE] de OLZ Media (olzmedia.com); trabajamos con empresas de Colombia, Panamá, Venezuela y España en páginas web, tiendas virtuales, servidores y automatizaciones con IA.\n\nPara {nombre} recomendaríamos empezar por: {servicio}. El código y las cuentas quedan a su nombre.\n\n¿Tendría 15 minutos esta semana para mostrarle una propuesta? Sin compromiso.\n\nSaludos,\n[TU NOMBRE]\nOLZ Media · olzmedia.com\n\nSi prefiere no recibir más mensajes, responda «NO» y no volveremos a escribirle.",
+  wa2:"Hola {nombre}, le escribí hace unos días sobre {servicio}. ¿Le comparto la propuesta? Si no es el momento, me dice y no insisto 🙂",
+  as2:"Re: {nombre}: {servicio}",
+  cu2:"Hola {nombre},\n\nRetomo mi mensaje anterior por si se perdió. Revisamos su presencia en internet y creemos que {servicio} les traería más clientes.\n\n¿Le envío la propuesta?\n\nSaludos,\n[TU NOMBRE] · OLZ Media\n\nSi prefiere no recibir más mensajes, responda «NO»."}};
+function aplicarPresetMsj(){const k=document.getElementById('msjPreset').value;const p=PRESET_MSJ[k];if(!p)return;
+  if((document.getElementById('msjWa').value||'').trim()&&!confirm('Esto reemplaza tus mensajes actuales. ¿Continuar?'))return;
+  document.getElementById('msjWa').value=p.wa;document.getElementById('msjAsunto').value=p.as;document.getElementById('msjCuerpo').value=p.cu;
+  document.getElementById('msjWaSeg').value=p.wa2;document.getElementById('msjAsuntoSeg').value=p.as2;document.getElementById('msjCuerpoSeg').value=p.cu2;
+  guardarMensajes();}
+function rellenar(txt,l){const obj=document.getElementById('objetivo').value;
+  const det=l.detalle||(obj==='colabella'?'vimos que reciben huéspedes con mascotas':'estuvimos revisando su presencia en internet');
+  const zona=(l.zona||'').split(',')[0];
+  return (txt||'').replace(/\{nombre\}/g,l.nombre||'').replace(/\{zona\}/g,zona).replace(/\{categoria\}/g,l.categoria||'')
+    .replace(/\{detalle\}/g,det).replace(/\{servicio\}/g,l.servicio_sugerido||'una página web profesional')
+    .replace(/\{problema_web\}/g,(l.problemas_web||'').split(';')[0]).replace(/\{mascotas\}/g,l.mascotas||'aceptan mascotas')
+    .replace(/\{web\}/g,l.sitio_web||'');}
 function urlCorreo(to,su,body){const prov=(mensajes.email_proveedor||'gmail');
   const s=encodeURIComponent(su),b=encodeURIComponent(body),t=encodeURIComponent(to);
   if(prov==='gmail')return `https://mail.google.com/mail/?view=cm&fs=1&to=${t}&su=${s}&body=${b}`;
   if(prov==='outlook')return `https://outlook.office.com/mail/deeplink/compose?to=${t}&subject=${s}&body=${b}`;
   return `mailto:${to}?subject=${s}&body=${b}`;}  // 'otro' = correo del sistema (corporativo)
-function contactoBtns(l){let b='';const u=l.url_maps;
-  if(l.whatsapp){const d=l.whatsapp.replace(/[^\d]/g,'');const t=encodeURIComponent(rellenar(mensajes.wa,l));
+function contactoBtns(l){let b='';const u=l.url_maps;const seg=tocaInsistir(u);
+  const mWa=seg?(mensajes.wa_seg||mensajes.wa):mensajes.wa,mAs=seg?(mensajes.email_seg_asunto||mensajes.email_asunto):mensajes.email_asunto,
+        mCu=seg?(mensajes.email_seg_cuerpo||mensajes.email_cuerpo):mensajes.email_cuerpo;
+  if(l.whatsapp){const d=l.whatsapp.replace(/[^\d]/g,'');const t=encodeURIComponent(rellenar(mWa,l));
     const on=enviados.wa.has(u);
     b+=`<a class="cbtn wa ${on?'ok':'no'}" href="https://web.whatsapp.com/send?phone=${d}&text=${t}" target="_blank" onclick="marcarEnviado('${esc(u)}','wa')" title="${on?'Ya le escribiste por WhatsApp':'Abrir WhatsApp Web (aún no contactado)'}">${on?'✓ ':''}WhatsApp</a>`;}
   if(l.email){const to=l.email.split(';')[0];const on=enviados.email.has(u);
-    b+=`<a class="cbtn mail ${on?'ok':'no'}" href="${urlCorreo(to,rellenar(mensajes.email_asunto,l),rellenar(mensajes.email_cuerpo,l))}" target="_blank" onclick="marcarEnviado('${esc(u)}','email')" title="${on?'Ya le escribiste por correo':'Abrir correo (aún no contactado)'}">${on?'✓ ':''}Correo</a>`;}
+    b+=`<a class="cbtn mail ${on?'ok':'no'}" href="${urlCorreo(to,rellenar(mAs,l),rellenar(mCu,l))}" target="_blank" onclick="marcarEnviado('${esc(u)}','email')" title="${on?'Ya le escribiste por correo':'Abrir correo (aún no contactado)'}">${on?'✓ ':''}Correo</a>`;}
   if(l.url_fuente&&!l.whatsapp&&!l.email){b+=`<a class="cbtn" href="${esc(l.url_fuente)}" target="_blank" title="${esc(l.contactar_via||'')}">Ver en ${esc(l.fuente||'ficha')}</a>`;}
   return b||'<span style="color:var(--faint)">—</span>';}
-function marcarEnviado(u,canal){if(!enviados[canal].has(u)){enviados[canal].add(u);
-  try{api().enviados_set({wa:[...enviados.wa],email:[...enviados.email]});}catch(e){}
-  setTimeout(render,50);}}
+function marcarEnviado(u,canal){const e=etapa(u);
+  if(e==='por_contactar')setEtapa(u,'contactado');else if(tocaInsistir(u))setEtapa(u,'seguimiento');
+  if(!enviados[canal].has(u)){enviados[canal].add(u);
+  try{api().enviados_set({wa:[...enviados.wa],email:[...enviados.email]});}catch(e){}}
+  setTimeout(render,50);}
+/* ===== SEGUIMIENTO POR ETAPAS ===== */
+const ETAPAS=[['por_contactar','Por contactar'],['contactado','Contactado'],['seguimiento','Seguimiento enviado'],
+  ['respondio','Respondió'],['acepto','Aceptó (permiso)'],['publicado','Publicado'],['rechazo','Rechazó']];
+let SEG={};
+async function cargarSeguimiento(){try{SEG=await api().seguimiento_get()||{};}catch(e){SEG={};}
+  const f=document.getElementById('fEtapa');if(f&&f.options.length<2)ETAPAS.forEach(([k,t])=>{const o=document.createElement('option');o.value=k;o.textContent=t;f.appendChild(o);});}
+let segTimer=null;
+function guardarSeg(){clearTimeout(segTimer);segTimer=setTimeout(()=>{try{api().seguimiento_set(SEG);}catch(e){}},300);}
+function etapa(u){return (SEG[u]&&SEG[u].etapa)||'por_contactar';}
+function diasDesde(u){const f=SEG[u]&&SEG[u].fecha;if(!f)return 0;return (Date.now()-new Date(f).getTime())/864e5;}
+function tocaInsistir(u){const e=etapa(u),d=parseFloat(mensajes.dias_recordatorio||3)||3;
+  return (e==='contactado'&&diasDesde(u)>=d)||(e==='seguimiento'&&diasDesde(u)>=d*2);}
+function setEtapa(u,e,extra){const ahora=new Date().toISOString().slice(0,16);const s=SEG[u]||{};
+  s.historial=s.historial||[];s.historial.push({etapa:e,fecha:ahora});s.etapa=e;s.fecha=ahora;
+  if(extra)Object.assign(s,extra);SEG[u]=s;guardarSeg();render();}
+function selEtapa(l){const u=l.url_maps,e=etapa(u),ins=tocaInsistir(u);
+  const p=SEG[u]&&SEG[u].permiso;
+  return `<select class="etapa e-${e}" onchange="cambioEtapa('${esc(u)}',this)" title="${p?'Permiso: '+esc(p.fecha+' · '+p.canal+' · '+(p.persona||'')):''}">${ETAPAS.map(([k,t])=>`<option value="${k}" ${k===e?'selected':''}>${t}</option>`).join('')}</select>${ins?'<div class="insistir">🔔 toca insistir</div>':''}`;}
+function cambioEtapa(u,sel){const e=sel.value;if(e==='acepto'){sel.value=etapa(u);abrirPermiso(u);return;}setEtapa(u,e);}
+function abrirPermiso(u){const l=LEADS.find(x=>x.url_maps===u)||{};
+  document.getElementById('permUrl').value=u;document.getElementById('permNombre').textContent=l.nombre||'';
+  document.getElementById('permCanal').value=enviados.wa.has(u)?'WhatsApp':enviados.email.has(u)?'Correo':'WhatsApp';
+  document.getElementById('permPersona').value='';document.getElementById('permNota').value='';
+  document.getElementById('modalPermiso').classList.remove('hide');}
+function cerrarPermiso(){document.getElementById('modalPermiso').classList.add('hide');}
+function guardarPermiso(){const u=document.getElementById('permUrl').value;
+  const permiso={fecha:new Date().toISOString().slice(0,16).replace('T',' '),canal:document.getElementById('permCanal').value,
+    persona:document.getElementById('permPersona').value.trim(),nota:document.getElementById('permNota').value.trim()};
+  setEtapa(u,'acepto',{permiso});cerrarPermiso();}
+function extraLead(l){let h='';
+  if(l.servicio_sugerido){const o=parseFloat(l.oportunidad||0);const c=o>=6?'b-bad':o>=3?'b-warn':'b-ok';
+    h+=`<span class="bdg ${c}" title="${esc(l.problemas_web||'')}">OLZ ${o.toFixed(1)} · ${esc(l.servicio_sugerido)}</span> `;}
+  if(l.puntaje_mascotas){h+=`<span class="bdg b-ok" title="${esc(l.mascotas||'')}">🐾 ${esc(l.puntaje_mascotas)}/10</span>`;}
+  return h?`<div class="extra">${h}</div>`:'';}
+
 function marcar(u){if(contactados.has(u))contactados.delete(u);else contactados.add(u);
   try{api().contactados_set([...contactados]);}catch(e){}render();}
 
 /* ===== HOJA EDITABLE ===== */
 let hojaState={ediciones:{},columnas:[],eliminados:[]};
-const HOJA_COLS=[['nombre','Nombre'],['categoria','Categoría'],['score','Score'],['telefono','Teléfono'],['whatsapp','WhatsApp'],['email','Email'],['sitio_web','Sitio web'],['direccion','Dirección'],['zona','Zona']];
+const HOJA_COLS=[['nombre','Nombre'],['categoria','Categoría'],['score','Score'],['telefono','Teléfono'],['whatsapp','WhatsApp'],['email','Email'],['sitio_web','Sitio web'],['direccion','Dirección'],['zona','Zona'],['servicio_sugerido','Servicio OLZ'],['oportunidad','Oportunidad'],['problemas_web','Problemas web'],['puntaje_mascotas','Pet-friendly'],['fuente','Fuente']];
 let hojaTimer=null;
 async function cargarHoja(){try{hojaState=await api().hoja_get();}catch(e){hojaState={ediciones:{},columnas:[],eliminados:[]};}}
 function guardarHojaDeb(){document.getElementById('hojaMsg').textContent='Guardando…';

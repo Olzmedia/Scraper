@@ -30,6 +30,7 @@ import verificacion
 import scraper_booking
 import scraper_airbnb
 import busqueda_web
+import auditoria_web
 
 log = motor.log
 
@@ -355,16 +356,14 @@ async def worker_fase2(page, cola, escritor, lock, cliente, cfg, fuente, hosts_v
             datos["origen_contacto"] = " + ".join(dict.fromkeys(origen))
             datos["sin_web"] = "" if datos["sitio_web"] else "SÍ"
             verificacion.enriquecer(datos)
-            if datos["sitio_web"] and cliente:
-                activa = await verificacion.web_responde(cliente, datos["sitio_web"])
-                datos["web_activa"] = "sí" if activa else ("no" if activa is False else "")
             if not datos.get("contactar_via"):
                 datos["contactar_via"] = ("WhatsApp" if datos["whatsapp"] else
                                           "Teléfono" if datos["telefono"] else
                                           "Email" if datos["email"] else
                                           "Redes" if (datos["instagram"] or datos["facebook"])
                                           else f"{nombre_f} (sin contacto directo)")
-            datos["score"] = motor.calcular_score(datos)
+            await auditoria_web.postproceso(datos, cliente, cfg,
+                                            texto_mascotas=ficha.get("_texto", ""))
 
             async with lock:
                 escritor.escribir(canonico, datos)

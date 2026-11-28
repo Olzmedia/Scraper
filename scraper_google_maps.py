@@ -49,7 +49,10 @@ CAMPOS = ["nombre", "categoria", "score", "telefono", "whatsapp",
           "fuente", "contactar_via", "mascotas", "tipo_alojamiento", "estrellas",
           "calificacion_fuente", "anuncio", "anfitrion", "superanfitrion",
           "anuncios_anfitrion", "perfil_anfitrion", "coincidencia_maps", "url_fuente",
-          "gestor", "origen_contacto"]
+          "gestor", "origen_contacto",
+          # --- auditoría web (OLZ) y pet-friendly (Colabella) ---
+          "oportunidad", "servicio_sugerido", "problemas_web", "web_cms", "web_https",
+          "web_movil", "web_seg", "web_anio", "puntaje_mascotas", "detalle"]
 ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
                "WA estado", "Email", "Email estado", "Instagram", "Facebook",
                "Sitio web", "Web activa", "Sin web", "Actividad", "Calificación",
@@ -57,7 +60,9 @@ ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
                "Fuente", "Contactar vía", "Política mascotas", "Tipo alojamiento",
                "Estrellas", "Calificación fuente", "Anuncio", "Anfitrión",
                "Superanfitrión", "Anuncios anfitrión", "Perfil anfitrión",
-               "Coincidencia Maps", "URL fuente", "Gestor", "Origen contacto"]
+               "Coincidencia Maps", "URL fuente", "Gestor", "Origen contacto",
+               "Oportunidad", "Servicio sugerido", "Problemas web", "CMS", "HTTPS",
+               "Móvil", "Carga (s)", "Año web", "Puntaje mascotas", "Detalle"]
 
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -686,11 +691,9 @@ async def worker_fase2(page, cola, escritor, lock, cliente, cfg):
             datos["sin_web"] = "" if datos["sitio_web"] else "SÍ"
             # verificación de contactos + actividad
             verificacion.enriquecer(datos)
-            # web activa (no está caída)
-            if datos["sitio_web"] and cliente:
-                activa = await verificacion.web_responde(cliente, datos["sitio_web"])
-                datos["web_activa"] = "sí" if activa else ("no" if activa is False else "")
-            datos["score"] = calcular_score(datos)
+            # web activa, auditoría OLZ y score según el objetivo
+            import auditoria_web
+            await auditoria_web.postproceso(datos, cliente, cfg)
             async with lock:
                 escritor.escribir(canonico, datos)
                 n = escritor.conteo[canonico]
@@ -776,7 +779,8 @@ def construir_excel(carpeta_temp, archivo_salida):
         ws = wb.create_sheet(title=nicho[:31])
         anchos = [28, 18, 8, 16, 16, 10, 26, 11, 22, 22, 30, 10, 8, 12,
                   11, 9, 34, 22, 20, 14, 40,
-                  10, 22, 40, 18, 9, 12, 34, 22, 10, 10, 36, 26, 40, 26, 24]
+                  10, 22, 40, 18, 9, 12, 34, 22, 10, 10, 36, 26, 40, 26, 24,
+                  11, 22, 60, 14, 8, 8, 9, 9, 10, 50]
         for i, w in enumerate(anchos, 1):
             ws.column_dimensions[get_column_letter(i)].width = w
         ws.freeze_panes = "A2"
@@ -839,13 +843,15 @@ async def run(cfg):
 
     # Modo prudente: fuerza 1 pestaña y ritmo lento (menos captchas)
     LENTO = bool(r.get("modo_prudente", False))
-    concurrencia = 1 if LENTO else r.get("concurrencia", 2)
+    concurrencia = 1 if (LENTO or r.get("diagnostico")) else r.get("concurrencia", 2)
 
     escritor = EscritorCSV(s["carpeta_temp"])
     acumulado = {can: {"hrefs": [], "claves": set()} for can, _ in nichos}
     lock = asyncio.Lock()
     hacer_web = cfg["extraccion"].get("extraer_email", True) or \
-        cfg["extraccion"].get("extraer_redes", True)
+        cfg["extraccion"].get("extraer_redes", True) or \
+        cfg["extraccion"].get("auditar_web", b.get("objetivo") == "olz") or \
+        cfg["extraccion"].get("busqueda_web", False) or bool(r.get("diagnostico"))
     cliente = httpx.AsyncClient(headers={"User-Agent": USER_AGENT},
                                 verify=False) if hacer_web else None
 
@@ -885,6 +891,15 @@ async def run(cfg):
 
                 if LENTO:
                     log.info("🐢 Modo prudente activo: 1 pestaña, ritmo lento.")
+                if r.get("diagnostico"):
+                    import diagnostico_fuentes
+                    await diagnostico_fuentes.ejecutar(cfg, paginas[0], cliente, nichos)
+                    raise _FuenteTerminada()
+                if fuente == "directorios":
+                    import scraper_directorios
+                    await scraper_directorios.ejecutar(cfg, paginas, escritor, cliente,
+                                                       nichos)
+                    raise _FuenteTerminada()
                 if fuente != "google_maps":
                     import alojamientos
                     await alojamientos.ejecutar(cfg, paginas, escritor, cliente)
@@ -940,6 +955,8 @@ async def run(cfg):
         except Exception:
             pass
 
+    if r.get("diagnostico"):
+        return
     log.info("=== Generando Excel ===")
     try:
         stats = construir_excel(s["carpeta_temp"], s["archivo_excel"])

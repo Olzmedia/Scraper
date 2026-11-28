@@ -91,31 +91,37 @@ def _resultados(pagina):
     return salida
 
 
-async def buscar(cliente, nombre, destino):
-    """Devuelve {'sitio_web','instagram','facebook'} (vacíos si no hay coincidencia)."""
+async def resultados(cliente, consulta):
+    """Lista de (url, título) para una consulta. [] si falla o está en pausa."""
     global _PAUSA_HASTA
-    from alojamientos import parecido
-    res = {"sitio_web": "", "instagram": "", "facebook": ""}
-    if not cliente or not nombre or time.time() < _PAUSA_HASTA:
-        return res
-
-    ciudad = destino.split(",")[0].strip()
+    if not cliente or time.time() < _PAUSA_HASTA:
+        return []
     async with _LOCK:   # una búsqueda a la vez, con pausa entre ellas
         await asyncio.sleep(1.5 + random.random() * 1.5)
         try:
-            r = await cliente.post(URL_DDG, data={"q": f'"{nombre}" {ciudad}', "kl": "es-es"},
+            r = await cliente.post(URL_DDG, data={"q": consulta, "kl": "es-es"},
                                    timeout=15, follow_redirects=True)
             pagina = r.text
         except Exception as e:
             log.info(f"    (búsqueda web falló: {e})")
-            return res
+            return []
     if r.status_code != 200 or "anomaly" in pagina.lower() or "captcha" in pagina.lower():
         _PAUSA_HASTA = time.time() + 600
         log.warning("  ⚠ El buscador web pidió verificación: pauso la búsqueda web 10 min "
                     "(lo demás sigue).")
-        return res
+        return []
+    return _resultados(pagina)
 
-    for url, titulo in _resultados(pagina)[:10]:
+
+async def buscar(cliente, nombre, destino):
+    """Devuelve {'sitio_web','instagram','facebook'} (vacíos si no hay coincidencia)."""
+    from alojamientos import parecido
+    res = {"sitio_web": "", "instagram": "", "facebook": ""}
+    if not nombre:
+        return res
+    ciudad = destino.split(",")[0].strip()
+    lista = await resultados(cliente, f'"{nombre}" {ciudad}')
+    for url, titulo in lista[:10]:
         p = urllib.parse.urlparse(url)
         dom = p.netloc.lower().removeprefix("www.")
         if not dom:

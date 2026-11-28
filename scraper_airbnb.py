@@ -203,6 +203,7 @@ async def extraer(page, url):
         "resenas": resenas,
         "mascotas": mascotas,
         "url_fuente": url,
+        "_texto": texto[:20000],
     }
 
 

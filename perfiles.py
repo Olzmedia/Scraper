@@ -333,6 +333,39 @@ def guardar_contactados(nombre, lista):
     return True
 
 
+# ---------- seguimiento por etapas ----------
+# {url_lead: {"etapa": "contactado", "fecha": "2026-11-28T15:40",
+#             "historial": [{"etapa":..., "fecha":...}],
+#             "permiso": {"fecha":..., "canal":..., "persona":..., "nota":...}}}
+ETAPAS = ["por_contactar", "contactado", "seguimiento", "respondio", "acepto",
+          "publicado", "rechazo"]
+
+
+def cargar_seguimiento(nombre):
+    p = os.path.join(ruta_perfil(nombre), "seguimiento.json")
+    if os.path.isfile(p):
+        try:
+            with open(p, encoding="utf-8") as f:
+                return json.load(f) or {}
+        except Exception:
+            return {}
+    # migración: los "contactados" de versiones anteriores pasan a etapa contactado
+    seg = {}
+    for u in cargar_contactados(nombre):
+        seg[u] = {"etapa": "contactado", "fecha": "", "historial": []}
+    return seg
+
+
+def guardar_seguimiento(nombre, seg):
+    p = ruta_perfil(nombre)
+    os.makedirs(p, exist_ok=True)
+    tmp = os.path.join(p, "seguimiento.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(seg or {}, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(p, "seguimiento.json"))
+    return True
+
+
 # ---------- plantillas de mensaje (WhatsApp / correo) por perfil ----------
 _MSJ_DEF = {
     "wa": "Hola {nombre}, ¿cómo están? Somos una agencia local y ayudamos a "
@@ -346,6 +379,14 @@ _MSJ_DEF = {
                     "ayudarle a {nombre}. ¿Tendría un momento esta semana?\n\n"
                     "Quedo atento. Saludos,\n[TU NOMBRE]\n[TU TELÉFONO / WHATSAPP]",
     "email_proveedor": "gmail",
+    # segundo mensaje (cuando no responden en X días)
+    "wa_seg": "Hola {nombre}, le escribí hace unos días. ¿Pudo verlo? "
+              "Con gusto le cuento en 5 minutos. ¡Gracias!",
+    "email_seg_asunto": "Re: {nombre}",
+    "email_seg_cuerpo": "Hola {nombre},\n\nLe escribo de nuevo por si mi mensaje anterior se "
+                        "perdió. ¿Le interesaría conversarlo unos minutos esta semana?\n\n"
+                        "Saludos,\n[TU NOMBRE]",
+    "dias_recordatorio": 3,
 }
 
 
