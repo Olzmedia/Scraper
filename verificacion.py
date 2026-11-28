@@ -58,10 +58,13 @@ def verificar_email(email):
     return "válido" if dominio_tiene_mx(dominio) else "sin_mx"
 
 
-def verificar_whatsapp(numero):
+def verificar_whatsapp(numero, pais=None):
     """Valida que el número tenga forma usable para WhatsApp."""
     if not numero:
         return ""
+    import telefonos
+    if telefonos.es_movil(numero, pais):
+        return "válido"
     d = re.sub(r"[^\d]", "", numero)
     # Colombia: celular 10 díg. empezando en 3, o con 57 delante
     if d.startswith("57"):
@@ -105,8 +108,18 @@ async def web_responde(cliente, url, timeout=8):
 
 def enriquecer(fila):
     """Agrega campos de verificación/actividad a un lead (parte síncrona)."""
+    import telefonos
+    pais = telefonos.pais_de_texto(fila.get("zona", "")) or None
+    for k in ("telefono", "whatsapp"):
+        if fila.get(k):
+            fila[k] = telefonos.normalizar(fila[k], pais)
     fila["email_estado"] = verificar_email(fila.get("email", ""))
-    fila["whatsapp_estado"] = verificar_whatsapp(fila.get("whatsapp", ""))
+    fila["whatsapp_estado"] = verificar_whatsapp(fila.get("whatsapp", ""), pais)
+    # un celular casi siempre tiene WhatsApp: se usa como WhatsApp probable
+    if not fila.get("whatsapp") and fila.get("telefono") and \
+            telefonos.es_movil(fila["telefono"], pais):
+        fila["whatsapp"] = fila["telefono"]
+        fila["whatsapp_estado"] = "celular (probable)"
     fila["actividad"] = estimar_actividad(fila.get("resenas"),
                                           fila.get("calificacion"))
     return fila

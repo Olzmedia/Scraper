@@ -104,6 +104,27 @@ async def _directorios(cfg, page, cliente, nichos):
             log.warning(f"   Captura: {await _captura(page, 'prueba_directorio')}")
 
 
+async def _redes(cfg, cliente, nichos):
+    import scraper_redes as sr
+    import telefonos
+    b = cfg["busqueda"]
+    ciudades = [c for c in b.get("ciudades", []) if c.strip()]
+    if not nichos or not ciudades:
+        log.error("Escribe al menos un nicho y una ciudad para probar.")
+        return
+    prueba = dict(cfg, busqueda=dict(b, target_por_nicho=8))
+    for red in (b.get("redes") or ["instagram", "facebook"]):
+        por_nicho = await sr.fase1(prueba, cliente, nichos[:1], ciudades[:1], [red])
+        items = next(iter(por_nicho.values()), [])
+        log.info(f"{'✓' if items else '✗'} {red}: {len(items)} perfiles de negocio")
+        pais = telefonos.pais_de_texto(ciudades[0]) or None
+        for it in items[:4]:
+            c = sr.contactos_de_texto(f"{it['titulo']} {it['snippet']}", pais)
+            log.info(f"   · {sr.nombre_de_titulo(it['titulo'], it['usuario'])} "
+                     f"(@{it['usuario']}) | wa {c['whatsapp'] or '✗'} | tel "
+                     f"{c['telefono'] or '✗'} | email {c['email'] or '✗'}")
+
+
 async def ejecutar(cfg, page, cliente, nichos):
     fuente = cfg["busqueda"].get("fuente", "google_maps")
     log.info("=" * 50)
@@ -111,6 +132,8 @@ async def ejecutar(cfg, page, cliente, nichos):
         await _alojamientos(cfg, page, fuente)
     elif fuente == "directorios":
         await _directorios(cfg, page, cliente, nichos)
+    elif fuente == "redes":
+        await _redes(cfg, cliente, nichos)
     else:
         log.info("Para Google Maps usa el 🧪 Modo prueba (1 nicho, 1 zona, 8 leads).")
     log.info("=" * 50)

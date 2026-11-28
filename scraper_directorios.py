@@ -256,8 +256,9 @@ async def worker(page, cola, escritor, lock, cliente, cfg, vistos):
                         if v and not datos.get(k):
                             datos[k] = v
                 if datos["sitio_web"]:
-                    cont = await motor.extraer_contactos(cliente, datos["sitio_web"],
-                                                         timeout_web, quiere_redes)
+                    cont = await motor.extraer_contactos(
+                        cliente, datos["sitio_web"], timeout_web, quiere_redes,
+                        decisor=ex.get("buscar_decisor", False))
                     for k, v in cont.items():
                         if v and not datos.get(k):
                             datos[k] = v

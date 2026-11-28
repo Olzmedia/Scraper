@@ -39,7 +39,7 @@ class BufferLog(logging.Handler):
 VISIBLES = ["nombre", "categoria", "score", "telefono", "whatsapp", "email",
             "sitio_web", "direccion", "zona", "fuente", "contactar_via", "mascotas",
             "gestor", "origen_contacto", "url_fuente", "servicio_sugerido", "oportunidad",
-            "problemas_web", "puntaje_mascotas"]
+            "problemas_web", "puntaje_mascotas", "decisor", "email_decisor", "senales"]
 
 
 def _stats_de(leads):
@@ -192,7 +192,7 @@ class Api:
                         "target_por_nicho": int(c.get("target", 50)),
                         "solo_mascotas": bool(c.get("solo_mascotas", True)),
                         "airbnb_min_anuncios": int(c.get("min_anuncios", 3) or 0)}
-        elif fuente == "directorios":
+        elif fuente in ("directorios", "redes"):
             nichos = [n for n in c.get("nichos", []) if n.strip()]
             ciudades = [x.strip() for x in (c.get("ciudades_txt") or "").splitlines()
                         if x.strip()]
@@ -202,15 +202,19 @@ class Api:
                 raise ValueError("Agrega al menos un nicho.")
             if not ciudades:
                 raise ValueError("Agrega al menos una ciudad (ej: Bogotá, Colombia).")
-            busqueda = {"fuente": "directorios", "nichos": nichos, "ciudades": ciudades,
+            busqueda = {"fuente": fuente, "nichos": nichos, "ciudades": ciudades,
                         "portales": portales, "zonas": [], "grilla": {"usar": False},
-                        "target_por_nicho": int(c.get("target", 50))}
+                        "target_por_nicho": int(c.get("target", 50)),
+                        "redes": [r for r, on in (("instagram", c.get("red_ig", True)),
+                                                  ("facebook", c.get("red_fb", True))) if on]
+                        or ["instagram"]}
         else:
             nichos = [n for n in c.get("nichos", []) if n.strip()]
             if not nichos:
                 raise ValueError("Agrega al menos un nicho.")
             busqueda = {"fuente": "google_maps", "nichos": nichos,
                         "zoom": c.get("zoom", "14z"),
+                        "subdividir": bool(c.get("subdividir", True)),
                         "target_por_nicho": int(c.get("target", 100))}
         objetivo = {"olz": "servicios", "colabella": "aliados"}.get(
             c.get("objetivo") or "", c.get("objetivo") or "general")
@@ -255,6 +259,8 @@ class Api:
                            "buscar_en_maps": bool(c.get("buscar_maps", True)),
                            "busqueda_web": bool(c.get("busqueda_web", True)),
                            "auditar_web": bool(c.get("auditar_web", objetivo == "servicios")),
+                           "buscar_decisor": bool(c.get("buscar_decisor", objetivo == "servicios")),
+                           "buscar_vacantes": bool(c.get("buscar_vacantes", False)),
                            "timeout_web_seg": 10},
             "salida": {"archivo_excel": pf.ruta_excel(self.perfil),
                        "carpeta_temp": pf.carpeta_temp(self.perfil)},

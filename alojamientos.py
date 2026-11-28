@@ -344,8 +344,9 @@ async def worker_fase2(page, cola, escritor, lock, cliente, cfg, fuente, hosts_v
                 datos["url_maps"] = datos["url_fuente"]
 
             if (quiere_email or quiere_redes) and datos["sitio_web"] and cliente:
-                cont = await motor.extraer_contactos(cliente, datos["sitio_web"],
-                                                     timeout_web, quiere_redes)
+                cont = await motor.extraer_contactos(
+                    cliente, datos["sitio_web"], timeout_web, quiere_redes,
+                    decisor=ex.get("buscar_decisor", False))
                 nuevos = False
                 for k, v in cont.items():
                     if v and not datos.get(k):
