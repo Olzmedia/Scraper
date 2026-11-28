@@ -207,18 +207,48 @@ async def extraer(page, url):
 
 
 async def contar_anuncios(page, perfil_url):
-    """Abre el perfil del anfitrión para saber cuántos anuncios tiene."""
+    """Abre el perfil del anfitrión para saber cuántos anuncios tiene.
+    1) busca el número en el texto ("12 anuncios", "Ver los 12 anuncios")
+    2) si no aparece, cuenta los anuncios distintos enlazados en su perfil."""
     if not perfil_url:
         return ""
     try:
-        await page.goto(perfil_url, wait_until="domcontentloaded")
-        await page.wait_for_timeout(2000 + random.randint(0, 600))
+        await page.goto(perfil_url + ("&" if "?" in perfil_url else "?") + "locale=es",
+                        wait_until="domcontentloaded")
+        await page.wait_for_timeout(2500 + random.randint(0, 600))
+        await cerrar_avisos(page)
         texto = await page.inner_text("body")
-        m = re.search(r"(\d+)\s+(?:anuncios|alojamientos|listings)", texto, re.I)
-        if m:
-            return m.group(1)
-        m = re.search(r"(?:Ver|Show)\s+(?:los|all)?\s*(\d+)\s+(?:anuncios|listings)",
-                      texto, re.I)
-        return m.group(1) if m else ""
+        for rx in (r"(?:Ver|Mostrar|Show)\s+(?:los|las|todos los|all)?\s*(\d+)\s+"
+                   r"(?:anuncios|alojamientos|listings)",
+                   r"(\d+)\s+(?:anuncios|alojamientos|listings)"):
+            m = re.search(rx, texto, re.I)
+            if m:
+                return m.group(1)
+        await page.mouse.wheel(0, 2500)
+        await page.wait_for_timeout(1200)
+        ids = {clave(h) for h in await page.eval_on_selector_all(
+            'a[href*="/rooms/"]', "els=>els.map(e=>e.getAttribute('href'))") if clave(h)}
+        return str(len(ids)) if ids else ""
     except Exception:
         return ""
+
+
+# nombres de anfitrión que indican una empresa o administradora
+RE_EMPRESA = re.compile(
+    r"\b(rentals?|alquiler(?:es)?|rentas?|administra\w*|gesti[oó]n|apartamentos?|apartahotel|stays?|homes?|propert(?:y|ies)|management|managers?|apartments?|"
+    r"aptos?|villas?|suites|realty|real\s+estate|inmobiliaria|bienes\s+ra[ií]ces|"
+    r"group|grupo|s\.?\s?r\.?\s?l\.?|s\.?a\.?s\.?|inc\.?|llc|hospitality|"
+    r"vacation|vacacional(?:es)?|hosting|collection|residences?|residencial|condos?|"
+    r"travel|tours|hotel|hostal|boutique|lofts?|estudios?|living|hub|team|equipo)\b",
+    re.I)
+
+
+def parece_empresa(nombre):
+    """Heurística: ¿el nombre del anfitrión es de una empresa y no de una persona?"""
+    n = (nombre or "").strip()
+    if not n:
+        return False
+    if RE_EMPRESA.search(n):
+        return True
+    # "Caribe Stays", "PuntaCanaHosts": varias mayúsculas internas o dígitos
+    return bool(re.search(r"\d", n)) or bool(re.search(r"[a-z][A-Z]", n))
