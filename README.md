@@ -244,6 +244,33 @@ Suman al score cuando el objetivo es *Clientes para mis servicios*.
 
 ---
 
+## Teléfonos de cualquier país, con bandera (v5.7)
+
+Reconoce números de **todos los países** con la biblioteca `phonenumbers`
+(reglas de numeración de Google, las mismas de Android/WhatsApp):
+- Con código (+33, +49, 0044…) se respeta siempre y se formatea en estándar
+  internacional (ej. `+34 612 34 56 78`, `+49 30 12345678`).
+- Sin código, se usa el país de la zona/ciudad del lead (Berlín → Alemania,
+  Lisboa → Portugal, París → Francia…) o el de **País de los números sin
+  código** en la configuración (por defecto: automático).
+- Los **celulares** de cualquier país se marcan como WhatsApp probable.
+- La tabla muestra la **bandera** del país de cada número y el Excel trae la
+  columna *País tel.* (código ISO: ES, DE, FR…).
+
+Presets para Europa: zonas de Maps (capitales, Portugal, Francia, Italia,
+Alemania, Reino Unido e Irlanda) y directorios por país (pagesjaunes.fr,
+paginegialle.it, gelbeseiten.de, yell.com, goldenpages.ie, pai.pt,
+goudengids.be, detelefoongids.nl). Escribe los nichos en el idioma del país
+(ej. "Zahnarzt" en Alemania, "dentiste" en Francia) para mejores resultados,
+y usa **🔍 probar fuente** antes de una corrida grande.
+
+Banderas: fuente *Twemoji Country Flags* (TalkJS, MIT) con gráficos de
+[Twemoji](https://github.com/twitter/twemoji) bajo licencia
+[CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/). Se incluye porque
+Windows no dibuja los emojis de bandera.
+
+---
+
 ## Aviso legal
 
 Extraer datos de Google Maps, Booking o Airbnb va contra sus Términos de

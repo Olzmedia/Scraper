@@ -115,6 +115,9 @@ def enriquecer(fila):
             fila[k] = telefonos.normalizar(fila[k], pais)
     fila["email_estado"] = verificar_email(fila.get("email", ""))
     fila["whatsapp_estado"] = verificar_whatsapp(fila.get("whatsapp", ""), pais)
+    # país del número (bandera en la tabla): sirve para cualquier país
+    fila["pais_tel"] = (telefonos.pais_de(fila.get("whatsapp", ""), pais) or
+                        telefonos.pais_de(fila.get("telefono", ""), pais))
     # un celular casi siempre tiene WhatsApp: se usa como WhatsApp probable
     if not fila.get("whatsapp") and fila.get("telefono") and \
             telefonos.es_movil(fila["telefono"], pais):

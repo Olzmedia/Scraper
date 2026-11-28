@@ -54,7 +54,7 @@ CAMPOS = ["nombre", "categoria", "score", "telefono", "whatsapp",
           "oportunidad", "servicio_sugerido", "problemas_web", "web_cms", "web_https",
           "web_movil", "web_seg", "web_anio", "puntaje_mascotas", "detalle",
           # --- decisor y señales de buen momento ---
-          "decisor", "email_decisor", "senales"]
+          "decisor", "email_decisor", "senales", "pais_tel"]
 ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
                "WA estado", "Email", "Email estado", "Instagram", "Facebook",
                "Sitio web", "Web activa", "Sin web", "Actividad", "Calificación",
@@ -65,7 +65,7 @@ ENCABEZADOS = ["Nombre", "Categoría", "Score", "Teléfono", "WhatsApp",
                "Coincidencia Maps", "URL fuente", "Gestor", "Origen contacto",
                "Oportunidad", "Servicio sugerido", "Problemas web", "CMS", "HTTPS",
                "Móvil", "Carga (s)", "Año web", "Puntaje mascotas", "Detalle",
-               "Decisor", "Email decisor", "Señales"]
+               "Decisor", "Email decisor", "Señales", "País tel."]
 
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
               "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -841,7 +841,7 @@ def construir_excel(carpeta_temp, archivo_salida):
         anchos = [28, 18, 8, 16, 16, 10, 26, 11, 22, 22, 30, 10, 8, 12,
                   11, 9, 34, 22, 20, 14, 40,
                   10, 22, 40, 18, 9, 12, 34, 22, 10, 10, 36, 26, 40, 26, 24,
-                  11, 22, 60, 14, 8, 8, 9, 9, 10, 50, 30, 30, 50]
+                  11, 22, 60, 14, 8, 8, 9, 9, 10, 50, 30, 30, 50, 9]
         for i, w in enumerate(anchos, 1):
             ws.column_dimensions[get_column_letter(i)].width = w
         ws.freeze_panes = "A2"

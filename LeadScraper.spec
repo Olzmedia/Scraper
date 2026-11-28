@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 # PyInstaller spec — compila el dashboard (app_web.py) a un único .exe
 # Uso:  pyinstaller LeadScraper.spec
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 datas, binaries, hiddenimports = [], [], []
 
@@ -24,6 +24,10 @@ hiddenimports += [
     "auditoria_web", "scraper_directorios", "diagnostico_fuentes",
     "telefonos", "scraper_redes", "decisores",
 ]
+# phonenumbers carga las reglas de cada país bajo demanda: se incluyen todas
+hiddenimports += collect_submodules("phonenumbers.data")
+hiddenimports += collect_submodules("phonenumbers.shortdata")
+hiddenimports += ["phonenumbers"]
 
 # Interfaz HTML, gráficas, fuentes e íconos dentro del ejecutable
 datas += [
@@ -38,6 +42,7 @@ datas += [
     ("web/jetbrains-mono-latin-500-normal.woff2", "web"),
     ("web/jetbrains-mono-latin-700-normal.woff2", "web"),
     ("web/jetbrains-mono-latin-800-normal.woff2", "web"),
+    ("web/TwemojiCountryFlags.woff2", "web"),
     ("icono.ico", "."),
     ("icono.png", "."),
 ]

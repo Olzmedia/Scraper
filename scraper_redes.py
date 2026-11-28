@@ -43,7 +43,6 @@ PALABRAS_NEGOCIO = re.compile(
     r"agencia|restaurante|caf[eé]|spa|sal[oó]n|boutique|distribuidor|mayorista|"
     r"emprendimiento|negocio|empresa|oficial|showroom|delivery|precios|cat[aá]logo",
     re.I)
-RE_FONO = re.compile(r"(?:\+|00)?\d[\d\s().\-]{6,16}\d")
 RE_DOMINIO = re.compile(r"\b((?:www\.)?[a-z0-9][a-z0-9\-]{1,40}\.(?:com\.co|com\.pa|com\.ve|"
                         r"com\.do|com\.es|com|co|net|org|es|pa|ve|do|store|shop|online|"
                         r"site|tienda))\b", re.I)
@@ -85,16 +84,13 @@ def contactos_de_texto(texto, pais):
     m = motor.RE_EMAIL.search(texto)
     if m and not any(x in m.group(0).lower() for x in motor.EMAIL_BASURA):
         res["email"] = m.group(0)
-    for f in RE_FONO.findall(texto):
-        n = telefonos.normalizar(f, pais)
-        if n.startswith("+"):
-            # "WhatsApp 300 123 4567" → WhatsApp; si no, teléfono
-            idx = texto.find(f)
-            cerca = texto[max(0, idx - 25):idx].lower()
-            if ("whats" in cerca or "wsp" in cerca or "wa " in cerca) and not res["whatsapp"]:
-                res["whatsapp"] = n
-            elif not res["telefono"]:
-                res["telefono"] = n
+    for n, idx in telefonos.buscar_en_texto(texto, pais, con_posicion=True):
+        # "WhatsApp +34 612…" / "wsp 300…" → WhatsApp; si no, teléfono
+        cerca = texto[max(0, idx - 25):idx].lower()
+        if re.search(r"whats|wsp|wpp|\bwa\b|📱|📲", cerca) and not res["whatsapp"]:
+            res["whatsapp"] = n
+        elif not res["telefono"]:
+            res["telefono"] = n
     for d in RE_DOMINIO.findall(texto):
         dl = d.lower()
         if not any(x in dl for x in DOMINIOS_NO_WEB) and "@" not in texto[
