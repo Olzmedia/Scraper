@@ -82,6 +82,7 @@
   .ib{background:var(--card);border:1px solid var(--border);color:var(--ink);border-radius:10px;padding:9px 11px;font-size:12px;cursor:pointer;font-weight:600;white-space:nowrap;transition:border-color .15s,color .15s}
   .ib:hover{border-color:var(--brand);color:var(--brand)}.ib.danger:hover{border-color:var(--red);color:var(--red)}
   .gbox{border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:6px;background:var(--card)}.gbox.off{opacity:.4;pointer-events:none}
+  #bloqueAloj.off,#bloqueMaps.off{display:none}
   .prudente{background:color-mix(in srgb,var(--brand) 7%,transparent);border:1px solid color-mix(in srgb,var(--brand) 28%,transparent);border-radius:12px;padding:12px 13px;margin:14px 0}
   .prudente .h{font-size:12px;font-weight:700;color:var(--brand);margin-bottom:6px;display:flex;align-items:center;gap:6px}
   .prudente .d{font-size:11px;color:var(--muted);line-height:1.5}
@@ -192,6 +193,21 @@
   <!-- ===== CONFIG ===== -->
   <aside class="cfg">
     <h2>Configuración de búsqueda</h2>
+    <div class="field"><label>Fuente</label>
+      <select id="fuente" onchange="cambiarFuente()">
+        <option value="google_maps">Google Maps (negocios)</option>
+        <option value="booking">Booking · alojamientos pet-friendly</option>
+        <option value="airbnb">Airbnb · alojamientos pet-friendly</option>
+      </select></div>
+    <div id="bloqueAloj" class="off">
+      <div class="field"><label>Destinos (uno por línea)</label><textarea id="destinos"></textarea></div>
+      <label class="check"><input type="checkbox" id="soloMascotas" checked> Solo los que aceptan mascotas</label>
+      <label class="check"><input type="checkbox" id="buscarMaps" checked> Buscar contactos en Google Maps</label>
+      <label class="check"><input type="checkbox" id="busquedaWeb" checked> Si no está en Maps, buscar su web / Instagram</label>
+      <div class="field" id="campoMinAnuncios"><label>Airbnb: buscar contacto si el anfitrión tiene ≥ N anuncios</label><input id="minAnuncios" value="3"></div>
+      <div class="d" style="font-size:12px;color:var(--muted);margin:4px 0 10px">Booking y Airbnb no muestran teléfono ni email: se busca el mismo negocio (o su gestor) en Google Maps y, si no aparece, su web o Instagram. En Airbnb, los anfitriones particulares quedan solo con el enlace del anuncio (no se buscan datos personales).</div>
+    </div>
+    <div id="bloqueMaps">
     <div class="field"><label>Plantillas de nichos</label>
       <div class="row"><select id="plantilla"><option value="">— categoría —</option></select>
       <button class="ib" onclick="cargarPlantilla(false)">Poner</button>
@@ -204,9 +220,10 @@
       <div class="field"><label>Centro lng</label><input id="clng" value="-75.2322"></div></div>
       <div class="row"><div class="field"><label>Radio km</label><input id="radio" value="6"></div>
       <div class="field"><label>Malla</label><input id="malla" value="3"></div></div></div>
-    <div class="row"><div class="field"><label>Zoom</label>
+    <div class="field"><label>Zoom</label>
       <select id="zoom"><option>12z</option><option>13z</option><option selected>14z</option><option>15z</option></select></div>
-      <div class="field"><label>Leads/nicho</label><input id="target" value="100"></div></div>
+    </div>
+    <div class="field"><label id="lblTarget">Leads/nicho</label><input id="target" value="100"></div>
     <div class="field"><label>Concurrencia</label><input id="conc" value="2"></div>
     <label class="check"><input type="checkbox" id="email" checked> Extraer email</label>
     <label class="check"><input type="checkbox" id="redes" checked> Extraer WhatsApp / redes</label>
@@ -430,7 +447,15 @@ function leerConfig(){return{
   zoom:document.getElementById('zoom').value,target:document.getElementById('target').value,conc:document.getElementById('conc').value,
   email:document.getElementById('email').checked,redes:document.getElementById('redes').checked,
   modo_prudente:document.getElementById('prudente').checked,sesion_persistente:document.getElementById('persistente').checked,
-  modo_prueba:document.getElementById('modoprueba').checked};}
+  modo_prueba:document.getElementById('modoprueba').checked,
+  fuente:document.getElementById('fuente').value,destinos_txt:document.getElementById('destinos').value,
+  solo_mascotas:document.getElementById('soloMascotas').checked,buscar_maps:document.getElementById('buscarMaps').checked,busqueda_web:document.getElementById('busquedaWeb').checked,
+  min_anuncios:document.getElementById('minAnuncios').value};}
+function cambiarFuente(){const f=document.getElementById('fuente').value;const aloj=f!=='google_maps';
+  document.getElementById('bloqueAloj').classList.toggle('off',!aloj);
+  document.getElementById('bloqueMaps').classList.toggle('off',aloj);
+  document.getElementById('campoMinAnuncios').style.display=f==='airbnb'?'':'none';
+  document.getElementById('lblTarget').textContent=aloj?'Alojamientos/destino':'Leads/nicho';}
 function aplicarConfig(c){c=c||{};
   document.getElementById('nichos').value=(c.nichos||["gimnasios | gym | crossfit","restaurantes | comidas rápidas","peluquerías | barbería"]).join('\n');
   document.getElementById('zonas').value=c.zonas_txt!==undefined?c.zonas_txt:"Ibagué Centro, 4.4389, -75.2322\nIbagué Norte, 4.4650, -75.2100";
@@ -441,7 +466,14 @@ function aplicarConfig(c){c=c||{};
   if(c.conc)document.getElementById('conc').value=c.conc;
   document.getElementById('email').checked=c.email!==false;document.getElementById('redes').checked=c.redes!==false;
   document.getElementById('prudente').checked=!!c.modo_prudente;document.getElementById('persistente').checked=c.sesion_persistente!==false;
-  document.getElementById('modoprueba').checked=!!c.modo_prueba;}
+  document.getElementById('modoprueba').checked=!!c.modo_prueba;
+  document.getElementById('fuente').value=c.fuente||'google_maps';
+  document.getElementById('destinos').value=c.destinos_txt!==undefined?c.destinos_txt:"Santo Domingo, República Dominicana";
+  document.getElementById('soloMascotas').checked=c.solo_mascotas!==false;
+  document.getElementById('buscarMaps').checked=c.buscar_maps!==false;
+  document.getElementById('busquedaWeb').checked=c.busqueda_web!==false;
+  if(c.min_anuncios!==undefined)document.getElementById('minAnuncios').value=c.min_anuncios;
+  cambiarFuente();}
 
 async function cambiarPerfil(){await api().guardar_config(leerConfig());
   const n=document.getElementById('selPerfil').value;const r=await api().seleccionar_perfil(n);
@@ -510,7 +542,7 @@ function render(){const q=document.getElementById('buscar').value.toLowerCase();
   const MAX=250,total=rows.length,visibles=rows.slice(0,MAX);
   document.getElementById('tbody').innerHTML=visibles.map(l=>{const sc=parseFloat(l.score||0);const cls=sc>=5?'s-hi':sc>=3?'s-md':'s-lo';const done=contactados.has(l.url_maps)?'done':'';
     return `<tr class="${done}"><td><span class="score ${cls}">${l.score||0}</span></td>
-      <td><div class="name">${esc(l.nombre)}</div><div class="cat">${esc(l.categoria)}</div></td>
+      <td><div class="name">${esc(l.nombre)}</div><div class="cat">${l.fuente?`<span class="bdg">${esc(l.fuente)}</span> `:''}${esc(l.categoria)}${l.mascotas?` · 🐾 ${esc(l.mascotas.slice(0,60))}`:''}${l.gestor&&l.gestor!=='Particular'?` · gestor: ${esc(l.gestor)}`:''}${l.origen_contacto?` · vía ${esc(l.origen_contacto)}`:''}</div></td>
       <td>${tel(l.telefono)}</td><td>${waC(l.whatsapp)}</td><td>${mailc(l)}</td><td>${webc(l)}</td>
       <td>${actc(l.actividad)}</td><td>${esc(l.zona)}</td>
       <td>${contactoBtns(l)}</td>
@@ -542,6 +574,7 @@ function contactoBtns(l){let b='';const u=l.url_maps;
     b+=`<a class="cbtn wa ${on?'ok':'no'}" href="https://web.whatsapp.com/send?phone=${d}&text=${t}" target="_blank" onclick="marcarEnviado('${esc(u)}','wa')" title="${on?'Ya le escribiste por WhatsApp':'Abrir WhatsApp Web (aún no contactado)'}">${on?'✓ ':''}WhatsApp</a>`;}
   if(l.email){const to=l.email.split(';')[0];const on=enviados.email.has(u);
     b+=`<a class="cbtn mail ${on?'ok':'no'}" href="${urlCorreo(to,rellenar(mensajes.email_asunto,l),rellenar(mensajes.email_cuerpo,l))}" target="_blank" onclick="marcarEnviado('${esc(u)}','email')" title="${on?'Ya le escribiste por correo':'Abrir correo (aún no contactado)'}">${on?'✓ ':''}Correo</a>`;}
+  if(l.url_fuente&&!l.whatsapp&&!l.email){b+=`<a class="cbtn" href="${esc(l.url_fuente)}" target="_blank" title="${esc(l.contactar_via||'')}">Ver en ${esc(l.fuente||'ficha')}</a>`;}
   return b||'<span style="color:var(--faint)">—</span>';}
 function marcarEnviado(u,canal){if(!enviados[canal].has(u)){enviados[canal].add(u);
   try{api().enviados_set({wa:[...enviados.wa],email:[...enviados.email]});}catch(e){}
