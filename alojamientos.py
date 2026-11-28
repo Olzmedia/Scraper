@@ -61,6 +61,21 @@ def parecido(a, b):
     return max(tokens, seq)
 
 
+def coincide(buscado, encontrado, umbral=0.6):
+    """Como parecido(), pero exige casi igualdad si el nombre buscado tiene una
+    sola palabra clave ("Juan", "Mirador"): evita emparejar con cualquier negocio
+    que la contenga ("Ferretería Juan")."""
+    clave = [w for w in _norm(buscado).split() if w not in GENERICAS and len(w) > 1]
+    if len(clave) <= 1:
+        otra = [w for w in _norm(encontrado).split() if w not in GENERICAS and len(w) > 1]
+        if clave and set(otra) == set(clave):   # "Mirador Apartamentos" ↔ "Apartamentos Mirador"
+            return True
+        a = " ".join(_norm(buscado).split())
+        b = " ".join(_norm(encontrado).split())
+        return difflib.SequenceMatcher(None, a, b).ratio() >= 0.85
+    return parecido(buscado, encontrado) >= umbral
+
+
 def nombre_canonico(fuente, destino):
     return f"{FUENTES[fuente][0]} - {destino.split(',')[0].strip()}"
 
@@ -124,7 +139,7 @@ async def buscar_en_maps(page, nombre, destino, coordenadas="", umbral=0.6):
     # a) Maps abrió directamente una ficha
     if "/maps/place/" in page.url:
         h1 = await motor._texto(page, ["h1.DUwDvf", "h1.fontHeadlineLarge", "h1"])
-        if h1 and parecido(nombre, h1) >= umbral:
+        if h1 and coincide(nombre, h1, umbral):
             return page.url
         return None
 
@@ -136,10 +151,12 @@ async def buscar_en_maps(page, nombre, destino, coordenadas="", umbral=0.6):
     mejor, mejor_p = None, 0
     for c in (await page.query_selector_all("a.hfpxzc"))[:5]:
         etiqueta = await c.get_attribute("aria-label") or ""
+        if not coincide(nombre, etiqueta, umbral):
+            continue
         p = parecido(nombre, etiqueta)
         if p > mejor_p:
             mejor, mejor_p = await c.get_attribute("href"), p
-    return mejor if mejor_p >= umbral else None
+    return mejor
 
 
 # ------------------------------------------------------------
@@ -266,9 +283,22 @@ async def worker_fase2(page, cola, escritor, lock, cliente, cfg, fuente, hosts_v
                 if anfitrion:
                     datos["nombre"] = anfitrion
                 nombre_busqueda = anfitrion
-                if not anfitrion or n_anuncios < min_anuncios:
+                empresa = mod.parece_empresa(anfitrion)
+                if not anfitrion:
+                    motivo = "no se pudo leer el anfitrión"
+                elif n_anuncios >= min_anuncios:
+                    motivo = f"{n_anuncios} anuncios → administrador"
+                elif empresa:
+                    motivo = "nombre de empresa"
+                elif not datos.get("anuncios_anfitrion"):
+                    motivo = "particular (no se pudo contar sus anuncios)"
+                else:
+                    motivo = f"particular ({n_anuncios} anuncio/s)"
+                if not anfitrion or (n_anuncios < min_anuncios and not empresa):
                     buscar = False
                     datos["contactar_via"] = "Airbnb (anfitrión particular)"
+                log.info(f"    anfitrión '{anfitrion or '?'}': {motivo}"
+                         f"{' → se buscan contactos' if buscar else ' → solo enlace'}")
 
             origen = []
             if datos.get("telefono"):

@@ -125,7 +125,11 @@ La columna **Origen contacto** dice de dónde salió cada dato
 (ej. `Google Maps (gestor)`, `Búsqueda web + Web del negocio`).
 
 Privacidad en Airbnb: solo se buscan contactos de anfitriones que son
-empresas o administradores (≥ N anuncios, configurable, por defecto 3).
+empresas o administradores: tienen ≥ N anuncios (configurable, por defecto 3;
+si la ficha no lo dice, se cuentan en su perfil) o su nombre es de empresa
+("Caribe Stays", "… Rentals", "… SRL"). En el Registro cada anuncio dice por
+qué se buscó o no su contacto. Con nombres de una sola palabra ("Juan") solo
+se acepta una ficha de Maps casi idéntica, para no confundirlo con otro negocio.
 A los particulares no se les buscan datos personales: quedan con el botón
 **Ver en Airbnb**. Varios anuncios del mismo anfitrión se agrupan en un lead.
 
