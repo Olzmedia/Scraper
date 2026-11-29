@@ -333,6 +333,25 @@ def guardar_contactados(nombre, lista):
     return True
 
 
+# ---------- archivos JSON genéricos del perfil (mensajes IA, informes, logo) ----------
+def cargar_json(nombre, archivo, defecto=None):
+    p = os.path.join(ruta_perfil(nombre), archivo)
+    try:
+        with open(p, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {} if defecto is None else defecto
+
+
+def guardar_json(nombre, archivo, datos):
+    p = ruta_perfil(nombre)
+    os.makedirs(p, exist_ok=True)
+    tmp = os.path.join(p, archivo + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(datos, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(p, archivo))
+
+
 # ---------- seguimiento por etapas ----------
 # {url_lead: {"etapa": "contactado", "fecha": "2026-11-28T15:40",
 #             "historial": [{"etapa":..., "fecha":...}],
@@ -370,7 +389,7 @@ def guardar_seguimiento(nombre, seg):
 _MSJ_DEF = {
     # datos de quien usa el programa (Ajustes → Mis datos)
     "mi_nombre": "", "mi_empresa": "", "mi_web": "", "mi_telefono": "",
-    "mi_descripcion": "",
+    "mi_descripcion": "", "mi_email": "", "mi_color": "#F6C200",
     "wa": "Hola {nombre}, ¿cómo están? Soy {mi_nombre} de {mi_empresa} ({mi_web}). "
           "{mi_descripcion}. ¿Les interesaría que les cuente cómo podemos ayudarles, "
           "sin compromiso?",

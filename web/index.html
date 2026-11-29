@@ -276,6 +276,8 @@
   select.e-respondio{border-color:rgba(246,194,0,.45);color:var(--brand)}
   select.e-acepto,select.e-publicado{border-color:rgba(63,209,139,.45);color:var(--green)}
   select.e-rechazo{color:var(--faint)}
+  .mini{cursor:pointer;font-size:11px;margin-left:4px;opacity:.75;white-space:nowrap}.mini:hover{opacity:1}
+  .btn.lote{width:auto;display:inline-flex;padding:6px 10px;font-size:11.5px;margin:0}
   .insistir{font-family:var(--mono);font-size:10.5px;color:var(--brand);margin-top:4px}
   tr.ok-row{box-shadow:inset 3px 0 0 var(--green)}
   .extra{margin-top:5px;display:flex;gap:5px;flex-wrap:wrap}
@@ -445,6 +447,9 @@
         <span class="pill" id="pDec" onclick="togglePill('pDec')">Con decisor</span>
         <span class="pill" id="pSen" onclick="togglePill('pSen')">⚡ Buen momento</span>
         <select id="fEtapa" onchange="render()" style="width:auto"><option value="">Todas las etapas</option></select>
+        <button class="btn btn-ghost lote" onclick="lote('informes')" title="Crea un PDF de diagnóstico para cada lead de la lista filtrada">📄 informes PDF (<b class="nFil">0</b>)</button>
+        <button class="btn btn-ghost lote" onclick="lote('ia')" title="Redacta con IA un mensaje para cada lead de la lista filtrada">✨ mensajes IA (<b class="nFil">0</b>)</button>
+        <span id="tareaTxt" style="font-family:var(--mono);font-size:11.5px;color:var(--brand)"></span>
         <span id="hojaAviso2" style="font-size:11px;color:var(--muted);margin-left:auto"></span>
       </div>
       <div class="tablewrap">
@@ -498,6 +503,22 @@
         <div class="row"><div class="field"><label>Sitio web</label><input id="miWeb" oninput="guardarMensajes()" placeholder="ej: miempresa.com"></div>
           <div class="field"><label>Teléfono / WhatsApp</label><input id="miTel" oninput="guardarMensajes()" placeholder="ej: +57 300 000 0000"></div></div>
         <div class="field"><label>Qué hace tu empresa (una frase)</label><input id="miDesc" oninput="guardarMensajes()" placeholder="ej: diseñamos páginas web y tiendas virtuales para empresas"></div>
+        <div class="row"><div class="field"><label>Correo</label><input id="miEmail" oninput="guardarMensajes()" placeholder="ej: laura@miempresa.com"></div>
+          <div class="field"><label>Color de marca (informes PDF)</label><input id="miColor" type="color" value="#F6C200" oninput="guardarMensajes()" style="height:38px;padding:3px"></div></div>
+        <div class="field"><label>Logo (informes PDF)</label>
+          <div class="row" style="align-items:center"><img id="logoPrev" style="max-height:40px;max-width:160px;display:none;background:#fff;border-radius:4px;padding:3px">
+          <input type="file" id="logoFile" accept="image/png,image/jpeg" style="display:none" onchange="subirLogo(this)">
+          <button class="ib" onclick="document.getElementById('logoFile').click()">Elegir imagen</button>
+          <button class="ib" onclick="quitarLogo()">Quitar</button></div></div>
+      </div>
+      <div class="aj-card"><h3>✨ Inteligencia artificial</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Redacta un primer mensaje distinto para cada lead, en el idioma de su país, con lo que sabemos del negocio. Usa la API de Claude: crea tu clave en console.anthropic.com (se paga por uso). La clave se guarda solo en este computador.</p>
+        <div class="field"><label>Clave de API</label><input id="iaClave" type="password" placeholder="sk-ant-…" autocomplete="off"></div>
+        <div class="row"><div class="field"><label>Modelo</label><select id="iaModelo"></select></div>
+          <div class="field"><label>Idioma de los mensajes</label><select id="iaIdioma"><option value="">Automático (según el país)</option>
+            <option>español</option><option>inglés británico</option><option>inglés estadounidense</option><option>francés</option><option>alemán</option><option>italiano</option><option>portugués de Portugal</option><option>portugués de Brasil</option><option>neerlandés</option></select></div></div>
+        <div class="row"><button class="btn btn-primary" onclick="guardarIA()">$ guardar</button><button class="btn btn-ghost" onclick="probarIA()">probar conexión</button></div>
+        <div id="iaEstado" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
       </div>
       <div class="aj-card"><h3>💬 Plantillas de mensaje</h3>
         <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para el nombre del negocio y <b>{saludo}</b> para saludar (el nombre de pila del que decide, si se encontró; si no, el del negocio). También: {zona}, {categoria}, <b>{detalle}</b> (una frase concreta: su política de mascotas o lo que le falta a su web), <b>{servicio}</b> (servicio sugerido según su web). Tus datos: {mi_nombre}, {mi_empresa}, {mi_web}, {mi_telefono}, {mi_descripcion}, {problema_web}, {mascotas}, {web}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
@@ -542,6 +563,15 @@
 </div>
 
 <script src="chart.umd.min.js"></script>
+<div class="modal hide" id="modalIA"><div class="box" style="width:620px">
+  <div class="bar">lead@scraper — mensaje con IA</div>
+  <div class="in"><h4>✨ <span id="iaNombre"></span></h4><p id="iaInfo"></p>
+    <input type="hidden" id="iaUrl">
+    <div class="field"><label>WhatsApp</label><textarea id="iaWa" style="min-height:90px"></textarea></div>
+    <div class="field"><label>Asunto del correo</label><input id="iaAsunto"></div>
+    <div class="field"><label>Correo</label><textarea id="iaCorreo" style="min-height:170px"></textarea></div>
+    <div class="row"><button class="btn btn-ghost" onclick="cerrarIA()">cerrar</button><button class="btn btn-ghost" onclick="regenerarIA()">✨ redactar de nuevo</button><button class="btn btn-primary" onclick="guardarMsjIA()">$ guardar cambios</button></div>
+  </div></div></div>
 <div class="modal hide" id="modalPermiso"><div class="box">
   <div class="bar">lead@scraper — registrar permiso</div>
   <div class="in"><h4>✓ <span id="permNombre"></span> aceptó</h4>
@@ -610,7 +640,7 @@ async function quitarFoto(){await api().quitar_foto();pintarAvatar('');}
 async function init(){
  try{
   initSwatches();initPresets();initPaises();
-  app.appendChild(document.getElementById('modalPermiso'));  // hereda los colores del tema
+  app.appendChild(document.getElementById('modalPermiso'));app.appendChild(document.getElementById('modalIA'));  // hereda los colores del tema
   try{if(localStorage.getItem('compacto')==='1'){app.classList.add('compacto');document.getElementById('btnCompacto').classList.add('on');}}catch(e){}
   try{if(localStorage.getItem('nav_hidden')==='1')app.classList.add('nav-hidden');
       if(localStorage.getItem('cfg_hidden')==='1')app.classList.add('cfg-hidden');}catch(e){}
@@ -623,7 +653,7 @@ async function init(){
   aplicarConfig(i.config);document.getElementById('carpeta').value=i.export_dir||'';
   tema=Object.assign({acento:0,fondo:0,terminal:false},i.tema||{});aplicarTema();
   pintarAvatar(i.foto||'');
-  const sel=await api().seleccionar_perfil(i.perfil);LEADS=sel.leads||[];await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarEnviados();refrescarNichos();render();poll();
+  const sel=await api().seleccionar_perfil(i.perfil);LEADS=sel.leads||[];await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarEnviados();await cargarIA();cargarConfIA();cargarLogo();refrescarNichos();render();poll();
  }catch(e){console.error('init:',e);}
  finally{quitarSplash();}
 }
@@ -758,7 +788,7 @@ async function cambiarPerfil(){await api().guardar_config(leerConfig());
   const n=document.getElementById('selPerfil').value;const r=await api().seleccionar_perfil(n);
   perfilActual=n;aplicarConfig(r.config);document.getElementById('carpeta').value=r.export_dir||'';
   tema=Object.assign({acento:0,fondo:0,terminal:false},r.tema||{});aplicarTema();pintarAvatar(r.foto||'');
-  LEADS=r.leads||[];contactados.clear();await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarEnviados();refrescarNichos();render();if(seccion==='hoja')renderHoja();}
+  LEADS=r.leads||[];contactados.clear();await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarIA();cargarLogo();await cargarEnviados();refrescarNichos();render();if(seccion==='hoja')renderHoja();}
 async function nuevoPerfil(){const n=prompt("Nombre del nuevo perfil:");if(!n)return;
   const r=await api().crear_perfil(n);if(r.error){alert(r.error);return;}llenarPerfiles(r.perfiles,r.perfil);perfilActual=r.perfil;
   aplicarConfig({});tema={acento:0,fondo:0,terminal:false};aplicarTema();pintarAvatar('');LEADS=[];render();}
@@ -788,6 +818,10 @@ async function poll(){try{const s=await api().estado_ligero();
   document.getElementById('dot').className='dot'+(s.corriendo?' run':'');
   document.getElementById('estadoTxt').textContent=s.corriendo?'Ejecutando…':'Inactivo';
   document.getElementById('progresoTxt').textContent=s.corriendo?('· '+s.n_leads):'';
+  const t=s.tarea||{};const tt=document.getElementById('tareaTxt');
+  if(t.activa){tt.textContent=(t.tipo==='ia'?'✨ ':'📄 ')+t.hecho+'/'+t.total;TAREA_ACTIVA=true;}
+  else if(TAREA_ACTIVA){TAREA_ACTIVA=false;tt.textContent=(t.tipo==='ia'?'✨ mensajes listos':'📄 informes listos')+' ('+t.hecho+'/'+t.total+')';
+    await cargarIA();render();}
   if(!s.corriendo){document.getElementById('btnRun').disabled=false;document.getElementById('btnStop').disabled=true;marcarNavegador(s.navegador);}
   }catch(e){}
   setTimeout(poll,s_corriendo()?1000:2500);}
@@ -828,6 +862,7 @@ function render(){const q=document.getElementById('buscar').value.toLowerCase();
     if(pills.pSen&&!l.senales)return false;if(pills.pOpo&&!(parseFloat(l.oportunidad||0)>=6))return false;
     const fe=document.getElementById('fEtapa').value;if(fe&&etapa(u)!==fe)return false;return true;});
   rows.forEach(l=>l._etapa=ETAPAS.findIndex(e=>e[0]===etapa(l.url_maps)));
+  FILTRADOS=rows;document.querySelectorAll('.nFil').forEach(b=>b.textContent=rows.length);
   const ni=LEADS.filter(l=>tocaInsistir(l.url_maps)).length;const nb=document.getElementById('nIns');if(nb)nb.textContent=ni;
   rows.sort((a,b)=>{let x=a[orden.campo],y=b[orden.campo];if(orden.campo==='score'){x=parseFloat(x||0);y=parseFloat(y||0);}else{x=(x||'').toString().toLowerCase();y=(y||'').toString().toLowerCase();}return(x<y?-1:x>y?1:0)*(orden.desc?-1:1);});
   document.getElementById('vacio').style.display=rows.length?'none':'block';
@@ -854,7 +889,8 @@ async function cargarMensajes(){try{mensajes=await api().mensajes_get();}catch(e
     document.getElementById('msjCuerpoSeg').value=mensajes.email_seg_cuerpo||'';document.getElementById('diasRec').value=mensajes.dias_recordatorio||3;
     document.getElementById('miNombre').value=mensajes.mi_nombre||'';document.getElementById('miEmpresa').value=mensajes.mi_empresa||'';
     document.getElementById('miWeb').value=mensajes.mi_web||'';document.getElementById('miTel').value=mensajes.mi_telefono||'';
-    document.getElementById('miDesc').value=mensajes.mi_descripcion||'';}}
+    document.getElementById('miDesc').value=mensajes.mi_descripcion||'';
+    document.getElementById('miEmail').value=mensajes.mi_email||'';document.getElementById('miColor').value=mensajes.mi_color||'#F6C200';}}
 async function guardarMensajes(){mensajes={wa:document.getElementById('msjWa').value,
     email_asunto:document.getElementById('msjAsunto').value,email_cuerpo:document.getElementById('msjCuerpo').value,
     email_proveedor:document.getElementById('msjProveedor').value,
@@ -862,7 +898,8 @@ async function guardarMensajes(){mensajes={wa:document.getElementById('msjWa').v
     email_seg_cuerpo:document.getElementById('msjCuerpoSeg').value,dias_recordatorio:parseFloat(document.getElementById('diasRec').value)||3,
     mi_nombre:document.getElementById('miNombre').value.trim(),mi_empresa:document.getElementById('miEmpresa').value.trim(),
     mi_web:document.getElementById('miWeb').value.trim(),mi_telefono:document.getElementById('miTel').value.trim(),
-    mi_descripcion:document.getElementById('miDesc').value.trim().replace(/\.$/,'')};
+    mi_descripcion:document.getElementById('miDesc').value.trim().replace(/\.$/,''),
+    mi_email:document.getElementById('miEmail').value.trim(),mi_color:document.getElementById('miColor').value};
   await api().mensajes_set(mensajes);const m=document.getElementById('msjMsg');if(m){m.textContent='✓ Guardado';setTimeout(()=>m.textContent='',1500);}render();}
 const PRESET_MSJ={
  aliados:{wa:"Hola {saludo} 👋, {detalle}. Soy {mi_nombre} de {mi_empresa} ({mi_web}): {mi_descripcion}. Estamos armando una sección de lugares pet-friendly y nos encantaría incluirlos, sin costo. Solo los publicamos si nos dan su permiso. ¿Le cuento cómo funciona?",
@@ -901,14 +938,16 @@ function urlCorreo(to,su,body){const prov=(mensajes.email_proveedor||'gmail');
   if(prov==='gmail')return `https://mail.google.com/mail/?view=cm&fs=1&to=${t}&su=${s}&body=${b}`;
   if(prov==='outlook')return `https://outlook.office.com/mail/deeplink/compose?to=${t}&subject=${s}&body=${b}`;
   return `mailto:${to}?subject=${s}&body=${b}`;}  // 'otro' = correo del sistema (corporativo)
-function contactoBtns(l){let b='';const u=l.url_maps;const seg=tocaInsistir(u);
-  const mWa=seg?(mensajes.wa_seg||mensajes.wa):mensajes.wa,mAs=seg?(mensajes.email_seg_asunto||mensajes.email_asunto):mensajes.email_asunto,
-        mCu=seg?(mensajes.email_seg_cuerpo||mensajes.email_cuerpo):mensajes.email_cuerpo;
+function contactoBtns(l){let b='';const u=l.url_maps;const seg=tocaInsistir(u);const ia=!seg&&IA[u];
+  const mWa=seg?(mensajes.wa_seg||mensajes.wa):(ia?ia.whatsapp:mensajes.wa),mAs=seg?(mensajes.email_seg_asunto||mensajes.email_asunto):(ia?ia.asunto:mensajes.email_asunto),
+        mCu=seg?(mensajes.email_seg_cuerpo||mensajes.email_cuerpo):(ia?ia.correo:mensajes.email_cuerpo);
   if(l.whatsapp){const d=l.whatsapp.replace(/[^\d]/g,'');const t=encodeURIComponent(rellenar(mWa,l));
     const on=enviados.wa.has(u);
     b+=`<a class="cbtn wa ${on?'ok':'no'}" href="https://web.whatsapp.com/send?phone=${d}&text=${t}" target="_blank" onclick="marcarEnviado('${esc(u)}','wa')" title="${on?'Ya le escribiste por WhatsApp':'Abrir WhatsApp Web (aún no contactado)'}">${on?'✓ ':''}WhatsApp</a>`;}
   if(l.email||l.email_decisor){const to=l.email_decisor||l.email.split(';')[0];const on=enviados.email.has(u);
     b+=`<a class="cbtn mail ${on?'ok':'no'}" href="${urlCorreo(to,rellenar(mAs,l),rellenar(mCu,l))}" target="_blank" onclick="marcarEnviado('${esc(u)}','email')" title="${on?'Ya le escribiste por correo':'Abrir correo (aún no contactado)'}">${on?'✓ ':''}Correo</a>`;}
+  b+=`<span class="mini" title="${INFORMES[u]?'Informe PDF creado: clic para volver a crearlo':'Crear informe PDF de diagnóstico'}" onclick="unInforme('${esc(u)}')">${INFORMES[u]?'📄✓':'📄'}</span>`;
+  b+=`<span class="mini" title="${ia?'Ver / editar el mensaje con IA':'Redactar mensaje con IA'}" onclick="verIA('${esc(u)}')">${IA[u]?'✨✓':'✨'}</span>`;
   if(l.url_fuente&&!l.whatsapp&&!l.email){b+=`<a class="cbtn" href="${esc(l.url_fuente)}" target="_blank" title="${esc(l.contactar_via||'')}">Ver en ${esc(l.fuente||'ficha')}</a>`;}
   return b||'<span style="color:var(--faint)">—</span>';}
 function marcarEnviado(u,canal){const e=etapa(u);
@@ -916,6 +955,39 @@ function marcarEnviado(u,canal){const e=etapa(u);
   if(!enviados[canal].has(u)){enviados[canal].add(u);
   try{api().enviados_set({wa:[...enviados.wa],email:[...enviados.email]});}catch(e){}}
   setTimeout(render,50);}
+/* ===== IA, INFORMES Y LOGO ===== */
+let IA={},INFORMES={},FILTRADOS=[],TAREA_ACTIVA=false;
+async function cargarIA(){try{IA=await api().ia_get()||{};INFORMES=await api().informes_get()||{};}catch(e){}}
+async function lote(tipo){const urls=FILTRADOS.map(l=>l.url_maps);if(!urls.length){alert('No hay leads en la lista filtrada.');return;}
+  if(urls.length>200){alert('Máximo 200 por lote: filtra un poco más la lista.');return;}
+  const q=tipo==='ia'?`¿Redactar con IA un mensaje para ${urls.length} leads? (usa tu clave de API; costo aprox. muy bajo por mensaje)`:`¿Crear ${urls.length} informes PDF? Tarda unos segundos por lead.`;
+  if(!confirm(q))return;
+  const r=tipo==='ia'?await api().ia_generar(urls,document.getElementById('objetivo').value):await api().informes_generar(urls,true);
+  if(r&&r.error)alert(r.error);else{TAREA_ACTIVA=true;document.getElementById('tareaTxt').textContent='iniciando…';}}
+async function unInforme(u){const r=await api().informes_generar([u],true);if(r&&r.error)alert(r.error);else{TAREA_ACTIVA=true;document.getElementById('tareaTxt').textContent='📄 creando informe…';}}
+function verIA(u){const l=LEADS.find(x=>x.url_maps===u)||{};const m=IA[u]||{};
+  document.getElementById('iaUrl').value=u;document.getElementById('iaNombre').textContent=l.nombre||'';
+  document.getElementById('iaWa').value=m.whatsapp||'';document.getElementById('iaAsunto').value=m.asunto||'';document.getElementById('iaCorreo').value=m.correo||'';
+  document.getElementById('iaInfo').textContent=m.fecha?`${m.idioma||''} · ${m.modelo||''} · ${m.fecha}`:'Aún no hay mensaje para este lead.';
+  document.getElementById('modalIA').classList.remove('hide');}
+function cerrarIA(){document.getElementById('modalIA').classList.add('hide');}
+async function guardarMsjIA(){const u=document.getElementById('iaUrl').value;const m=Object.assign({},IA[u]||{},{whatsapp:document.getElementById('iaWa').value,asunto:document.getElementById('iaAsunto').value,correo:document.getElementById('iaCorreo').value});
+  IA[u]=m;await api().ia_set(u,m);cerrarIA();render();}
+async function regenerarIA(){const u=document.getElementById('iaUrl').value;const r=await api().ia_generar([u],document.getElementById('objetivo').value);
+  if(r&&r.error){alert(r.error);return;}document.getElementById('iaInfo').textContent='✨ redactando…';TAREA_ACTIVA=true;
+  const espera=async()=>{const s=await api().estado_ligero();if(s.tarea&&s.tarea.activa){setTimeout(espera,800);return;}await cargarIA();if(!document.getElementById('modalIA').classList.contains('hide'))verIA(u);render();};setTimeout(espera,1200);}
+async function cargarConfIA(){try{const c=await api().ia_config_get();const s=document.getElementById('iaModelo');s.innerHTML='';
+  (c.modelos||[]).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;s.appendChild(o);});s.value=c.modelo;
+  document.getElementById('iaIdioma').value=c.idioma||'';document.getElementById('iaClave').placeholder=c.tiene_clave?('guardada (…'+c.clave_fin+')'):'sk-ant-…';
+  document.getElementById('iaEstado').textContent=c.tiene_clave?'✓ Clave guardada':'Sin clave: los botones ✨ no funcionarán.';}catch(e){}}
+async function guardarIA(){await api().ia_config_set({clave:document.getElementById('iaClave').value,modelo:document.getElementById('iaModelo').value,idioma:document.getElementById('iaIdioma').value});
+  document.getElementById('iaClave').value='';await cargarConfIA();}
+async function probarIA(){document.getElementById('iaEstado').textContent='probando…';const r=await api().ia_probar();document.getElementById('iaEstado').textContent=(r.ok?'✓ ':'✗ ')+r.msg;}
+async function cargarLogo(){const d=await api().logo_get();const i=document.getElementById('logoPrev');if(d){i.src=d;i.style.display='';}else{i.style.display='none';}}
+function subirLogo(inp){const f=inp.files[0];if(!f)return;if(f.size>1500000){alert('Usa una imagen de menos de 1,5 MB.');return;}
+  const r=new FileReader();r.onload=async()=>{await api().logo_set(r.result);cargarLogo();};r.readAsDataURL(f);}
+async function quitarLogo(){await api().logo_set('');cargarLogo();}
+
 /* ===== SEGUIMIENTO POR ETAPAS ===== */
 const ETAPAS=[['por_contactar','Por contactar'],['contactado','Contactado'],['seguimiento','Seguimiento enviado'],
   ['respondio','Respondió'],['acepto','Aceptó (permiso)'],['publicado','Publicado'],['rechazo','Rechazó']];

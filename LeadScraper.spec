@@ -6,7 +6,7 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules
 datas, binaries, hiddenimports = [], [], []
 
 # Empaqueta Playwright y PyWebView completos (incluyen archivos internos)
-for paquete in ["playwright", "webview", "openpyxl"]:
+for paquete in ["playwright", "webview", "openpyxl", "reportlab"]:
     d, b, h = collect_all(paquete)
     datas += d
     binaries += b
@@ -23,6 +23,7 @@ hiddenimports += [
     "alojamientos", "scraper_booking", "scraper_airbnb", "busqueda_web",
     "auditoria_web", "scraper_directorios", "diagnostico_fuentes",
     "telefonos", "scraper_redes", "decisores",
+    "capturas", "informe_pdf", "ia_mensajes",
 ]
 # phonenumbers carga las reglas de cada país bajo demanda: se incluyen todas
 hiddenimports += collect_submodules("phonenumbers.data")
