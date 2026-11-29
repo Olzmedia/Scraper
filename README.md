@@ -301,6 +301,40 @@ La clave se guarda solo en este computador.
 
 ---
 
+## Plataforma de contacto: envío, secuencias y respuestas (v5.9)
+
+### 📨 Correo de envío (Ajustes)
+Conecta Gmail / Google Workspace, Outlook / Microsoft 365, Zoho o el correo de
+tu dominio con una **contraseña de aplicación** (se guarda cifrada con tu
+usuario de Windows). Botones: *probar conexión*, *enviarme una prueba* y
+*revisar respuestas*. Recomendado: un **dominio secundario** solo para
+prospección, con SPF, DKIM y DMARC, para no arriesgar tu correo principal.
+
+Cuidado de la reputación: máximo de correos por día, envío solo en **horario
+laboral del país del lead** (y opcionalmente de lunes a viernes), pausa
+aleatoria entre correos, texto plano, cabecera List-Unsubscribe.
+
+### 🔁 Secuencias
+Botón **📨 a secuencia** sobre la lista filtrada. Pasos (editables):
+día 0 primer correo (mensaje ✨ de IA si existe, si no tu plantilla; con el
+informe PDF adjunto), día 3 seguimiento, día 7 último mensaje, todos en el
+mismo hilo. Activa **📨 envío automático** en la barra lateral: la app envía
+mientras está abierta. Bajo la etapa de cada lead se ve su estado
+(paso 2/3 · fecha, respondió, rebotó, baja…); clic para ver la conversación,
+pausar o quitar.
+
+### 📥 Respuestas, rebotes y bajas
+Cada 5 minutos lee tu bandeja (IMAP, solo lectura):
+- **respuesta** → detiene la secuencia, pasa a *Respondió* y la clasifica
+  (🔥 interesado, 💬 pide info, ⏳ ahora no, ✋ no interesado, ⛔ baja) con IA
+  si hay clave o por palabras clave. Filtro **📥 Respondieron**.
+- **rebote** → detiene la secuencia de ese lead.
+- **fuera de oficina** → se registra y la secuencia sigue.
+- **baja** → entra a la **lista de bajas** global (Ajustes), que nunca recibe
+  correos en ningún perfil. Puedes agregar correos o `@dominios` a mano.
+
+---
+
 ## Aviso legal
 
 Extraer datos de Google Maps, Booking o Airbnb va contra sus Términos de

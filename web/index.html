@@ -276,6 +276,17 @@
   select.e-respondio{border-color:rgba(246,194,0,.45);color:var(--brand)}
   select.e-acepto,select.e-publicado{border-color:rgba(63,209,139,.45);color:var(--green)}
   select.e-rechazo{color:var(--faint)}
+  .envbox{border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:10px;background:var(--card)}
+  .envtxt{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.4}
+  .envb{font-family:var(--mono);font-size:10.5px;margin-top:4px;cursor:pointer;color:var(--muted)}.envb:hover{text-decoration:underline}
+  .env-act{color:var(--cyan)}.env-resp{color:var(--brand)}.env-mal{color:var(--red)}
+  .sq-paso{font-size:12.5px;padding:8px 10px;border:1px solid var(--border);border-radius:6px;margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .sq-paso input{padding:4px 6px}
+  .cv-lista{max-height:420px;overflow:auto;margin-bottom:12px}
+  .cv-item{border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-bottom:8px;font-size:12.5px}
+  .cv-item b{font-family:var(--mono);font-size:11.5px}.cv-item span{color:var(--faint);font-size:11px;margin-left:6px}
+  .cv-item pre{white-space:pre-wrap;font-family:inherit;margin:6px 0 0;color:var(--ink)}
+  .cv-resp{border-color:rgba(246,194,0,.35)}.cv-mal{border-color:rgba(232,64,64,.35)}
   .mini{cursor:pointer;font-size:11px;margin-left:4px;opacity:.75;white-space:nowrap}.mini:hover{opacity:1}
   .btn.lote{width:auto;display:inline-flex;padding:6px 10px;font-size:11.5px;margin:0}
   .insistir{font-family:var(--mono);font-size:10.5px;color:var(--brand);margin-top:4px}
@@ -321,6 +332,9 @@
     </div>
     <div class="navacts">
       <button class="btn btn-ghost" id="btnNav" onclick="instalarNavegador()">Instalar navegador</button>
+      <div class="envbox" id="envBox" title="Envío automático de correos (Ajustes → Correo de envío)">
+        <label class="check" style="margin:0"><input type="checkbox" id="envSwitch" onchange="activarEnvio(this.checked)"> 📨 envío automático</label>
+        <div id="envTxt" class="envtxt">configura tu correo en Ajustes</div></div>
       <button class="btn btn-primary" id="btnRun" onclick="iniciar()">$ iniciar</button>
       <button class="btn btn-danger" id="btnStop" onclick="detener()" disabled>■ detener</button>
       <button class="btn btn-ghost" onclick="exportar()">↓ exportar excel</button>
@@ -449,6 +463,8 @@
         <select id="fEtapa" onchange="render()" style="width:auto"><option value="">Todas las etapas</option></select>
         <button class="btn btn-ghost lote" onclick="lote('informes')" title="Crea un PDF de diagnóstico para cada lead de la lista filtrada">📄 informes PDF (<b class="nFil">0</b>)</button>
         <button class="btn btn-ghost lote" onclick="lote('ia')" title="Redacta con IA un mensaje para cada lead de la lista filtrada">✨ mensajes IA (<b class="nFil">0</b>)</button>
+        <button class="btn btn-ghost lote" onclick="aSecuencia()" title="Inscribe en la secuencia de correos a los leads filtrados que tengan correo">📨 a secuencia (<b class="nFil">0</b>)</button>
+        <span class="pill" id="pResp" onclick="togglePill('pResp')">📥 Respondieron</span>
         <span id="tareaTxt" style="font-family:var(--mono);font-size:11.5px;color:var(--brand)"></span>
         <span id="hojaAviso2" style="font-size:11px;color:var(--muted);margin-left:auto"></span>
       </div>
@@ -520,6 +536,40 @@
         <div class="row"><button class="btn btn-primary" onclick="guardarIA()">$ guardar</button><button class="btn btn-ghost" onclick="probarIA()">probar conexión</button></div>
         <div id="iaEstado" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
       </div>
+      <div class="aj-card"><h3>📨 Correo de envío</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Envía los correos desde la app y lee las respuestas. Usa una <b>contraseña de aplicación</b> (Gmail: Cuenta de Google → Seguridad → Verificación en 2 pasos → Contraseñas de aplicaciones). Se guarda cifrada con tu usuario de Windows. Recomendado: un <b>dominio secundario</b> solo para prospección, con SPF, DKIM y DMARC, para proteger tu correo principal.</p>
+        <div class="row"><div class="field"><label>Proveedor</label><select id="corrProv" onchange="presetCorreo()"><option value="gmail">Gmail / Google Workspace</option><option value="outlook">Outlook / Microsoft 365</option><option value="zoho">Zoho Mail</option><option value="otro">Otro (correo de tu dominio)</option></select></div>
+          <div class="field"><label>Tu correo</label><input id="corrEmail" placeholder="ana@miempresa.com"></div></div>
+        <div class="row"><div class="field"><label>Nombre del remitente</label><input id="corrNombre" placeholder="Ana Gómez · Mi Empresa"></div>
+          <div class="field"><label>Contraseña de aplicación</label><input id="corrClave" type="password" autocomplete="off"></div></div>
+        <details id="corrAvanzado" style="margin:4px 0 12px"><summary style="cursor:pointer;font-size:12px;color:var(--muted)">servidores (avanzado)</summary>
+          <div class="row" style="margin-top:10px"><div class="field"><label>Usuario (si no es el correo)</label><input id="corrUsuario"></div></div>
+          <div class="row"><div class="field"><label>SMTP</label><input id="corrSmtp"></div><div class="field" style="max-width:90px"><label>Puerto</label><input id="corrSmtpPort"></div></div>
+          <label class="check"><input type="checkbox" id="corrSsl"> SSL directo (465). Desmarca para STARTTLS (587)</label>
+          <div class="row"><div class="field"><label>IMAP (respuestas)</label><input id="corrImap"></div><div class="field" style="max-width:90px"><label>Puerto</label><input id="corrImapPort"></div></div></details>
+        <div class="row"><div class="field"><label>Máximo por día</label><input id="corrLimite"></div>
+          <div class="field"><label>Desde (hora del lead)</label><input id="corrDesde"></div><div class="field"><label>Hasta</label><input id="corrHasta"></div></div>
+        <div class="row"><div class="field"><label>Pausa mínima (s)</label><input id="corrPmin"></div><div class="field"><label>Pausa máxima (s)</label><input id="corrPmax"></div></div>
+        <label class="check"><input type="checkbox" id="corrHabiles" checked> Solo de lunes a viernes</label>
+        <label class="check"><input type="checkbox" id="corrAdjunto" checked> Adjuntar el informe PDF en el primer correo (si existe)</label>
+        <div class="row" style="margin-top:8px"><button class="btn btn-primary" onclick="guardarCorreo()">$ guardar</button><button class="btn btn-ghost" onclick="probarCorreo()">probar conexión</button><button class="btn btn-ghost" onclick="pruebaCorreo()">enviarme una prueba</button><button class="btn btn-ghost" onclick="revisarAhora()">revisar respuestas</button></div>
+        <div id="corrEstado" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+      </div>
+      <div class="aj-card"><h3>🔁 Secuencia de correos</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Cada lead inscrito recibe estos pasos. <b>Se detiene sola</b> si responde, si el correo rebota o si pide la baja.</p>
+        <div class="sq-paso"><b>Paso 1 · día 0</b> — primer correo: el mensaje ✨ de IA si existe; si no, tu plantilla de correo.</div>
+        <div class="sq-paso"><label class="check" style="margin:0"><input type="checkbox" id="sqAct1" checked> <b>Paso 2</b></label> · día <input id="sqDia1" style="width:56px"> — seguimiento (usa tu «Correo de seguimiento»), en el mismo hilo.</div>
+        <div class="sq-paso"><label class="check" style="margin:0"><input type="checkbox" id="sqAct2" checked> <b>Paso 3</b></label> · día <input id="sqDia2" style="width:56px"> — último mensaje:</div>
+        <div class="field"><label>Asunto del último (vacío = mismo hilo)</label><input id="sqUltAs"></div>
+        <div class="field"><label>Último mensaje</label><textarea id="sqUltCu" style="min-height:110px"></textarea></div>
+        <div class="row"><button class="btn btn-primary" onclick="guardarSecuencia()">$ guardar secuencia</button></div>
+        <div id="sqEstado" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
+      </div>
+      <div class="aj-card"><h3>⛔ Lista de bajas</h3>
+        <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Nunca se les escribe, en ningún perfil. Quien responde pidiendo no recibir más mensajes entra solo. Usa <b>@dominio.com</b> para bloquear todo un dominio.</p>
+        <div class="row"><input id="bajaNueva" placeholder="correo@empresa.com o @empresa.com"><button class="ib" onclick="agregarBaja()">Agregar</button></div>
+        <div id="bajasLista" style="margin-top:10px;line-height:2"></div>
+      </div>
       <div class="aj-card"><h3>💬 Plantillas de mensaje</h3>
         <p style="font-size:12.5px;color:var(--muted);margin:0 0 14px">Usa <b>{nombre}</b> para el nombre del negocio y <b>{saludo}</b> para saludar (el nombre de pila del que decide, si se encontró; si no, el del negocio). También: {zona}, {categoria}, <b>{detalle}</b> (una frase concreta: su política de mascotas o lo que le falta a su web), <b>{servicio}</b> (servicio sugerido según su web). Tus datos: {mi_nombre}, {mi_empresa}, {mi_web}, {mi_telefono}, {mi_descripcion}, {problema_web}, {mascotas}, {web}. Los botones "Contactar" de la tabla abren WhatsApp o el correo con el mensaje ya escrito.</p>
         <div class="lbl2">Plantillas listas</div>
@@ -563,6 +613,12 @@
 </div>
 
 <script src="chart.umd.min.js"></script>
+<div class="modal hide" id="modalConv"><div class="box" style="width:620px">
+  <div class="bar">lead@scraper — conversación</div>
+  <div class="in"><h4>📨 <span id="convNombre"></span></h4><p id="convPara"></p><input type="hidden" id="convUrl">
+    <div id="convLista" class="cv-lista"></div>
+    <div class="row"><button class="btn btn-ghost" onclick="cerrarConv()">cerrar</button><button class="btn btn-ghost" id="convPausar" onclick="convAccion('pausar')">⏸ pausar</button><button class="btn btn-ghost" onclick="convAccion('quitar')">quitar de la secuencia</button></div>
+  </div></div></div>
 <div class="modal hide" id="modalIA"><div class="box" style="width:620px">
   <div class="bar">lead@scraper — mensaje con IA</div>
   <div class="in"><h4>✨ <span id="iaNombre"></span></h4><p id="iaInfo"></p>
@@ -584,7 +640,7 @@
   </div></div></div>
 <script>
 let LEADS=[],LOG_LEN=0,orden={campo:"score",desc:true},perfilActual="",seccion="leads";
-const pills={pWa:false,pMail:false,pSinWeb:false,pPend:false,pIns:false,pOpo:false,pDec:false,pSen:false};const contactados=new Set();let charts={};
+const pills={pWa:false,pMail:false,pSinWeb:false,pPend:false,pIns:false,pOpo:false,pDec:false,pSen:false,pResp:false};const contactados=new Set();let charts={};
 let tema={acento:0,fondo:0,terminal:false};
 const ACENTOS=[['#F6C200','#F07820'],['#8b5cf6','#6366f1'],['#06b6d4','#14b8a6'],['#ec4899','#f43f5e'],['#22c55e','#16a34a'],['#f97316','#ef4444'],['#3b82f6','#2563eb'],['#14b8a6','#0d9488'],['#eab308','#f59e0b'],['#a855f7','#7c3aed'],['#10b981','#059669'],['#f43f5e','#e11d48'],['#0ea5e9','#0284c7']];
 const FONDOS=[['#0A0B0F','#11131A'],['#0f1117','#171a23'],['#000000','#0d0d0d'],['#0a1628','#122036'],['#160f1f','#1e1430'],['#0a1410','#111f18'],['#141210','#1e1a15'],['#0d1220','#141b2e'],['#1a0f14','#241521'],['#101418','#181d24']];
@@ -640,7 +696,7 @@ async function quitarFoto(){await api().quitar_foto();pintarAvatar('');}
 async function init(){
  try{
   initSwatches();initPresets();initPaises();
-  app.appendChild(document.getElementById('modalPermiso'));app.appendChild(document.getElementById('modalIA'));  // hereda los colores del tema
+  app.appendChild(document.getElementById('modalPermiso'));app.appendChild(document.getElementById('modalIA'));app.appendChild(document.getElementById('modalConv'));  // hereda los colores del tema
   try{if(localStorage.getItem('compacto')==='1'){app.classList.add('compacto');document.getElementById('btnCompacto').classList.add('on');}}catch(e){}
   try{if(localStorage.getItem('nav_hidden')==='1')app.classList.add('nav-hidden');
       if(localStorage.getItem('cfg_hidden')==='1')app.classList.add('cfg-hidden');}catch(e){}
@@ -653,7 +709,7 @@ async function init(){
   aplicarConfig(i.config);document.getElementById('carpeta').value=i.export_dir||'';
   tema=Object.assign({acento:0,fondo:0,terminal:false},i.tema||{});aplicarTema();
   pintarAvatar(i.foto||'');
-  const sel=await api().seleccionar_perfil(i.perfil);LEADS=sel.leads||[];await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarEnviados();await cargarIA();cargarConfIA();cargarLogo();refrescarNichos();render();poll();
+  const sel=await api().seleccionar_perfil(i.perfil);LEADS=sel.leads||[];await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarEnviados();await cargarIA();await cargarEnvios();cargarConfIA();cargarLogo();cargarCorreo();refrescarNichos();render();poll();
  }catch(e){console.error('init:',e);}
  finally{quitarSplash();}
 }
@@ -788,7 +844,7 @@ async function cambiarPerfil(){await api().guardar_config(leerConfig());
   const n=document.getElementById('selPerfil').value;const r=await api().seleccionar_perfil(n);
   perfilActual=n;aplicarConfig(r.config);document.getElementById('carpeta').value=r.export_dir||'';
   tema=Object.assign({acento:0,fondo:0,terminal:false},r.tema||{});aplicarTema();pintarAvatar(r.foto||'');
-  LEADS=r.leads||[];contactados.clear();await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarIA();cargarLogo();await cargarEnviados();refrescarNichos();render();if(seccion==='hoja')renderHoja();}
+  LEADS=r.leads||[];contactados.clear();await cargarHoja();await cargarContactados();await cargarSeguimiento();await cargarMensajes();await cargarIA();await cargarEnvios();cargarLogo();cargarCorreo();await cargarEnviados();refrescarNichos();render();if(seccion==='hoja')renderHoja();}
 async function nuevoPerfil(){const n=prompt("Nombre del nuevo perfil:");if(!n)return;
   const r=await api().crear_perfil(n);if(r.error){alert(r.error);return;}llenarPerfiles(r.perfiles,r.perfil);perfilActual=r.perfil;
   aplicarConfig({});tema={acento:0,fondo:0,terminal:false};aplicarTema();pintarAvatar('');LEADS=[];render();}
@@ -818,6 +874,7 @@ async function poll(){try{const s=await api().estado_ligero();
   document.getElementById('dot').className='dot'+(s.corriendo?' run':'');
   document.getElementById('estadoTxt').textContent=s.corriendo?'Ejecutando…':'Inactivo';
   document.getElementById('progresoTxt').textContent=s.corriendo?('· '+s.n_leads):'';
+  pintarEnvio(s.envio);if(s.envio&&s.envio.rev!==ENV_REV){ENV_REV=s.envio.rev;await cargarEnvios();await cargarSeguimiento(true);render();}
   const t=s.tarea||{};const tt=document.getElementById('tareaTxt');
   if(t.activa){tt.textContent=(t.tipo==='ia'?'✨ ':'📄 ')+t.hecho+'/'+t.total;TAREA_ACTIVA=true;}
   else if(TAREA_ACTIVA){TAREA_ACTIVA=false;tt.textContent=(t.tipo==='ia'?'✨ mensajes listos':'📄 informes listos')+' ('+t.hecho+'/'+t.total+')';
@@ -859,7 +916,7 @@ function render(){const q=document.getElementById('buscar').value.toLowerCase();
     if(pills.pMail&&l.email_estado!=='válido')return false;if(pills.pSinWeb&&!l.sin_web)return false;
     const u=l.url_maps;if(pills.pPend&&etapa(u)!=='por_contactar')return false;
     if(pills.pIns&&!tocaInsistir(u))return false;if(pills.pDec&&!(l.decisor||l.email_decisor))return false;
-    if(pills.pSen&&!l.senales)return false;if(pills.pOpo&&!(parseFloat(l.oportunidad||0)>=6))return false;
+    if(pills.pSen&&!l.senales)return false;if(pills.pResp&&!((ENVIOS[u]||{}).respuestas||[]).some(r=>r.tipo==='respuesta'))return false;if(pills.pOpo&&!(parseFloat(l.oportunidad||0)>=6))return false;
     const fe=document.getElementById('fEtapa').value;if(fe&&etapa(u)!==fe)return false;return true;});
   rows.forEach(l=>l._etapa=ETAPAS.findIndex(e=>e[0]===etapa(l.url_maps)));
   FILTRADOS=rows;document.querySelectorAll('.nFil').forEach(b=>b.textContent=rows.length);
@@ -988,11 +1045,71 @@ function subirLogo(inp){const f=inp.files[0];if(!f)return;if(f.size>1500000){ale
   const r=new FileReader();r.onload=async()=>{await api().logo_set(r.result);cargarLogo();};r.readAsDataURL(f);}
 async function quitarLogo(){await api().logo_set('');cargarLogo();}
 
+/* ===== ENVÍO AUTOMÁTICO, SECUENCIAS Y BAJAS ===== */
+let ENVIOS={},ENV_REV=-1,PASOS_ACT=3;
+async function cargarEnvios(){try{ENVIOS=await api().envios_get()||{};const sq=await api().secuencia_get();PASOS_ACT=(sq.pasos||[]).filter(p=>p.activo!==false).length||1;}catch(e){}}
+async function aSecuencia(){const urls=FILTRADOS.map(l=>l.url_maps);if(!urls.length){alert('No hay leads en la lista filtrada.');return;}
+  const c=await api().correo_get();if(!c.tiene_clave||!c.email){alert('Primero configura tu correo en Ajustes → Correo de envío.');return;}
+  if(!confirm(`¿Inscribir en la secuencia a los leads filtrados que tengan correo (${urls.length} en la lista)?\nSe enviarán solos, en horario laboral de su país, cuando el envío automático esté activado.`))return;
+  const r=await api().inscribir(urls);
+  alert(`✓ ${r.agregados} inscritos\n· ${r.sin_correo} sin correo válido\n· ${r.ya} ya estaban\n· ${r.baja} en la lista de bajas\n· ${r.etapa} ya respondieron o están cerrados`+(c.envio_activo?'':'\n\nRecuerda activar «📨 envío automático» en la barra lateral.'));
+  await cargarEnvios();render();}
+async function activarEnvio(on){const c=await api().correo_get();
+  if(on&&(!c.tiene_clave||!c.email)){alert('Primero configura y prueba tu correo en Ajustes → Correo de envío.');document.getElementById('envSwitch').checked=false;return;}
+  await api().envio_activar(on);}
+function pintarEnvio(e){const sw=document.getElementById('envSwitch'),tx=document.getElementById('envTxt');if(!e)return;
+  sw.checked=!!e.activo;let t=e.msg||'';if(e.activo){t=`hoy ${e.hoy}/${e.limite}`+(e.proximo?` · próximo ${new Date(e.proximo).toLocaleString(undefined,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}`:'')+(e.msg?` · ${e.msg}`:'');}
+  tx.textContent=t;}
+function verConversacion(u){const l=LEADS.find(x=>x.url_maps===u)||{},st=ENVIOS[u]||{};
+  document.getElementById('convUrl').value=u;document.getElementById('convNombre').textContent=l.nombre||'';
+  document.getElementById('convPara').textContent=st.email?('para '+st.email):'';
+  const h=[...(st.historial||[]).map(x=>({f:x.fecha,html:`<div class="cv-item ${x.ok?'':'cv-mal'}"><b>${x.ok?'📨 enviado':'✗ error'} · paso ${x.paso+1}</b> <span>${new Date(x.fecha).toLocaleString()}</span><div>${esc(x.asunto||'')}${x.adjunto?' · 📎 '+esc(x.adjunto):''}${x.error?' · '+esc(x.error):''}</div></div>`})),
+    ...(st.respuestas||[]).map(x=>({f:x.fecha,html:`<div class="cv-item cv-resp"><b>${x.tipo==='rebote'?'↩ rebote':x.tipo==='automatica'?'🤖 respuesta automática':'📥 '+(CAT_RESP[x.categoria]||'respuesta')}</b> <span>${esc(x.fecha||'')}</span><pre>${esc(x.texto||'')}</pre></div>`}))];
+  document.getElementById('convLista').innerHTML=h.map(x=>x.html).join('')||'<p>Sin actividad todavía.</p>';
+  document.getElementById('convPausar').textContent=st.estado==='pausada'?'▶ reanudar':'⏸ pausar';
+  document.getElementById('modalConv').classList.remove('hide');}
+function cerrarConv(){document.getElementById('modalConv').classList.add('hide');}
+async function convAccion(acc){const u=document.getElementById('convUrl').value;const st=ENVIOS[u]||{};
+  if(acc==='pausar'&&st.estado==='pausada')acc='reanudar';
+  if(acc==='quitar'&&!confirm('¿Quitar este lead de la secuencia? No se le enviarán más correos automáticos.'))return;
+  await api().envio_accion(u,acc);await cargarEnvios();cerrarConv();render();}
+async function revisarAhora(){const t=document.getElementById('corrEstado');t.textContent='leyendo la bandeja…';const r=await api().revisar_respuestas();t.textContent=(r.ok?'✓ ':'✗ ')+r.msg;await cargarEnvios();render();}
+/* --- Ajustes: correo, secuencia, bajas --- */
+const PRESET_CORREO={gmail:['smtp.gmail.com',465,true,'imap.gmail.com',993],outlook:['smtp.office365.com',587,false,'outlook.office365.com',993],zoho:['smtp.zoho.com',465,true,'imap.zoho.com',993],otro:['',465,true,'',993]};
+function presetCorreo(){const p=PRESET_CORREO[document.getElementById('corrProv').value];if(!p)return;
+  ['corrSmtp','corrSmtpPort','corrSsl','corrImap','corrImapPort'].forEach((id,i)=>{const el=document.getElementById(id);if(el.type==='checkbox')el.checked=p[i];else el.value=p[i];});
+  document.getElementById('corrAvanzado').open=document.getElementById('corrProv').value==='otro';}
+async function cargarCorreo(){try{const c=await api().correo_get();const v=(id,x)=>{const el=document.getElementById(id);if(el.type==='checkbox')el.checked=!!x;else el.value=x??'';};
+  v('corrProv',c.proveedor);v('corrEmail',c.email);v('corrNombre',c.nombre);v('corrUsuario',c.usuario);v('corrSmtp',c.smtp_host);v('corrSmtpPort',c.smtp_port);
+  v('corrSsl',c.smtp_ssl);v('corrImap',c.imap_host);v('corrImapPort',c.imap_port);v('corrLimite',c.limite_diario);v('corrDesde',c.hora_desde);v('corrHasta',c.hora_hasta);
+  v('corrHabiles',c.solo_habiles);v('corrPmin',c.pausa_min);v('corrPmax',c.pausa_max);v('corrAdjunto',c.adjuntar_informe);
+  document.getElementById('corrClave').placeholder=c.tiene_clave?'guardada (cifrada)':'contraseña de aplicación';
+  document.getElementById('envSwitch').checked=!!c.envio_activo;
+  const sq=await api().secuencia_get();(sq.pasos||[]).forEach((p,i)=>{const d=document.getElementById('sqDia'+i),a=document.getElementById('sqAct'+i);if(d)d.value=p.dia;if(a)a.checked=p.activo!==false;});
+  document.getElementById('sqUltAs').value=sq.email_ultimo_asunto||'';document.getElementById('sqUltCu').value=sq.email_ultimo_cuerpo||'';
+  pintarBajas(await api().bajas_get());}catch(e){}}
+async function guardarCorreo(){const g=id=>{const el=document.getElementById(id);return el.type==='checkbox'?el.checked:el.value;};
+  const c={proveedor:g('corrProv'),email:g('corrEmail').trim(),nombre:g('corrNombre').trim(),usuario:g('corrUsuario').trim(),smtp_host:g('corrSmtp').trim(),
+    smtp_port:parseInt(g('corrSmtpPort'))||465,smtp_ssl:g('corrSsl'),imap_host:g('corrImap').trim(),imap_port:parseInt(g('corrImapPort'))||993,
+    limite_diario:parseInt(g('corrLimite'))||30,hora_desde:parseInt(g('corrDesde'))||9,hora_hasta:parseInt(g('corrHasta'))||17,solo_habiles:g('corrHabiles'),
+    pausa_min:parseInt(g('corrPmin'))||90,pausa_max:parseInt(g('corrPmax'))||240,adjuntar_informe:g('corrAdjunto')};
+  if(g('corrClave'))c.clave=g('corrClave');await api().correo_set(c);document.getElementById('corrClave').value='';
+  document.getElementById('corrEstado').textContent='✓ Guardado';cargarCorreo();}
+async function probarCorreo(){await guardarCorreo();const t=document.getElementById('corrEstado');t.textContent='probando…';const r=await api().correo_probar();t.textContent=(r.ok?'✓ ':'✗ ')+r.msg;}
+async function pruebaCorreo(){const t=document.getElementById('corrEstado');t.textContent='enviando prueba…';const r=await api().correo_prueba();t.textContent=(r.ok?'✓ ':'✗ ')+r.msg;}
+async function guardarSecuencia(){const pasos=[0,1,2].map(i=>({dia:i===0?0:(parseInt(document.getElementById('sqDia'+i).value)||[0,3,7][i]),activo:i===0?true:document.getElementById('sqAct'+i).checked}));
+  await api().secuencia_set({pasos,email_ultimo_asunto:document.getElementById('sqUltAs').value,email_ultimo_cuerpo:document.getElementById('sqUltCu').value});
+  document.getElementById('sqEstado').textContent='✓ Guardado';await cargarEnvios();render();}
+function pintarBajas(b){const l=[...(b.emails||[]),...(b.dominios||[]).map(d=>'@'+d)];
+  document.getElementById('bajasLista').innerHTML=l.length?l.map(x=>`<span class="bdg bdg-src">${esc(x)} <a href="#" onclick="quitarBaja('${esc(x)}');return false">✕</a></span>`).join(' '):'<span style="color:var(--faint)">vacía</span>';}
+async function agregarBaja(){const v=document.getElementById('bajaNueva').value.trim();if(!v)return;pintarBajas(await api().bajas_agregar(v));document.getElementById('bajaNueva').value='';}
+async function quitarBaja(v){pintarBajas(await api().bajas_quitar(v));}
+
 /* ===== SEGUIMIENTO POR ETAPAS ===== */
 const ETAPAS=[['por_contactar','Por contactar'],['contactado','Contactado'],['seguimiento','Seguimiento enviado'],
   ['respondio','Respondió'],['acepto','Aceptó (permiso)'],['publicado','Publicado'],['rechazo','Rechazó']];
 let SEG={};
-async function cargarSeguimiento(){try{SEG=await api().seguimiento_get()||{};}catch(e){SEG={};}
+async function cargarSeguimiento(soloDatos){try{SEG=await api().seguimiento_get()||{};}catch(e){SEG={};}if(soloDatos)return;
   const f=document.getElementById('fEtapa');if(f&&f.options.length<2)ETAPAS.forEach(([k,t])=>{const o=document.createElement('option');o.value=k;o.textContent=t;f.appendChild(o);});}
 let segTimer=null;
 function guardarSeg(){clearTimeout(segTimer);segTimer=setTimeout(()=>{try{api().seguimiento_set(SEG);}catch(e){}},300);}
@@ -1002,10 +1119,20 @@ function tocaInsistir(u){const e=etapa(u),d=parseFloat(mensajes.dias_recordatori
   return (e==='contactado'&&diasDesde(u)>=d)||(e==='seguimiento'&&diasDesde(u)>=d*2);}
 function setEtapa(u,e,extra){const ahora=new Date().toISOString().slice(0,16);const s=SEG[u]||{};
   s.historial=s.historial||[];s.historial.push({etapa:e,fecha:ahora});s.etapa=e;s.fecha=ahora;
-  if(extra)Object.assign(s,extra);SEG[u]=s;guardarSeg();render();}
-function selEtapa(l){const u=l.url_maps,e=etapa(u),ins=tocaInsistir(u);
+  if(extra)Object.assign(s,extra);SEG[u]=s;try{api().seguimiento_actualizar(u,s);}catch(e){}render();}
+const CAT_RESP={interesado:'🔥 interesado',pide_info:'💬 pide info',ahora_no:'⏳ ahora no',no_interesado:'✋ no interesado',baja:'⛔ pidió la baja'};
+function badgeEnvio(u){const st=ENVIOS[u];if(!st)return'';const n=PASOS_ACT||3;let t='',c='';
+  if(st.estado==='activa'){const p=new Date(st.proximo);t=`📨 paso ${Math.min(st.paso+1,n)}/${n} · ${p.toLocaleDateString(undefined,{day:'2-digit',month:'2-digit'})}`;c='env-act';}
+  else if(st.estado==='pausada'){t='⏸ secuencia pausada';}
+  else if(st.estado==='respondio'){t='📥 '+(CAT_RESP[st.categoria]||'respondió');c='env-resp';}
+  else if(st.estado==='baja'){t='⛔ baja';c='env-mal';}
+  else if(st.estado==='rebote'){t='↩ correo rebotó';c='env-mal';}
+  else if(st.estado==='error'){t='✗ error de envío';c='env-mal';}
+  else if(st.estado==='terminada'){t='✓ secuencia terminada';}
+  return `<div class="envb ${c}" onclick="verConversacion('${esc(u)}')">${t}</div>`;}
+function selEtapa(l){const u=l.url_maps,e=etapa(u),ins=tocaInsistir(u)&&!ENVIOS[u];
   const p=SEG[u]&&SEG[u].permiso;
-  return `<select class="etapa e-${e}" onchange="cambioEtapa('${esc(u)}',this)" title="${p?'Permiso: '+esc(p.fecha+' · '+p.canal+' · '+(p.persona||'')):''}">${ETAPAS.map(([k,t])=>`<option value="${k}" ${k===e?'selected':''}>${t}</option>`).join('')}</select>${ins?'<div class="insistir">🔔 toca insistir</div>':''}`;}
+  return `<select class="etapa e-${e}" onchange="cambioEtapa('${esc(u)}',this)" title="${p?'Permiso: '+esc(p.fecha+' · '+p.canal+' · '+(p.persona||'')):''}">${ETAPAS.map(([k,t])=>`<option value="${k}" ${k===e?'selected':''}>${t}</option>`).join('')}</select>${ins?'<div class="insistir">🔔 toca insistir</div>':''}${badgeEnvio(u)}`;}
 function cambioEtapa(u,sel){const e=sel.value;if(e==='acepto'){sel.value=etapa(u);abrirPermiso(u);return;}setEtapa(u,e);}
 function abrirPermiso(u){const l=LEADS.find(x=>x.url_maps===u)||{};
   document.getElementById('permUrl').value=u;document.getElementById('permNombre').textContent=l.nombre||'';
