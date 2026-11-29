@@ -271,6 +271,36 @@ Windows no dibuja los emojis de bandera.
 
 ---
 
+## Informes PDF y mensajes con IA (v5.8)
+
+### 📄 Informe de diagnóstico en PDF
+Para cada prospecto (botón 📄 en la fila, o **📄 informes PDF** para toda la
+lista filtrada) crea un PDF con **tu logo y color** (Ajustes → Mis datos):
+- nota de 0 a 100 y resumen,
+- lista de revisión: web, HTTPS, celular, velocidad, actualización,
+  plataforma, tienda, WhatsApp/chat, analítica, SEO, Google Maps, contacto,
+- capturas de su página en computador y celular,
+- qué encontramos y qué recomendamos, en lenguaje de negocio,
+- servicio recomendado y tus datos de contacto.
+Si el negocio no tiene web, explica lo que ganaría con una. Todo sale de
+información pública; no inventa cifras. Los PDF quedan en la carpeta
+`informes` (dentro de la carpeta de exportación) y se adjuntan a mano al
+correo o al WhatsApp.
+
+### ✨ Mensajes con IA
+Con tu clave de la API de Claude (Ajustes → Inteligencia artificial; se crea
+en console.anthropic.com y se paga por uso) redacta un **WhatsApp y un correo
+distintos para cada lead**, con lo que se sabe del negocio (decisor,
+problemas de su web, señales, política de mascotas) y en el **idioma de su
+país** (español, inglés, francés, alemán, italiano, portugués, neerlandés…).
+Botón ✨ en la fila para ver, editar o redactar de nuevo; **✨ mensajes IA**
+para toda la lista filtrada (máx. 200). Si el lead ya tiene informe PDF, el
+mensaje lo menciona como adjunto. Los botones WhatsApp y Correo usan el
+mensaje de la IA en el primer contacto y tu plantilla de seguimiento después.
+La clave se guarda solo en este computador.
+
+---
+
 ## Aviso legal
 
 Extraer datos de Google Maps, Booking o Airbnb va contra sus Términos de

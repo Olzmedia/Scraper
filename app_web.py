@@ -11,6 +11,8 @@ import sys
 import logging
 import threading
 import asyncio
+import json
+import datetime
 
 import scraper_google_maps as motor
 import perfiles as pf
@@ -340,7 +342,8 @@ class Api:
     def estado_ligero(self):
         """Solo contadores — mucho más liviano para el refresco cada segundo."""
         return {"corriendo": self.corriendo, "n_leads": len(self.leads),
-                "n_log": len(self.log_lines), "navegador": motor.navegador_instalado()}
+                "n_log": len(self.log_lines), "navegador": motor.navegador_instalado(),
+                "tarea": dict(getattr(self, "tarea", {}) or {})}
 
     def log_desde(self, idx):
         try:
@@ -399,6 +402,223 @@ class Api:
         except Exception:
             pass
         return {"ok": True}
+
+    # ================= IA, informes PDF y logo =================
+    def _ruta_ia(self):
+        return os.path.join(motor.dir_datos(), "ia.json")
+
+    def ia_config_get(self):
+        try:
+            with open(self._ruta_ia(), encoding="utf-8") as f:
+                c = json.load(f)
+        except Exception:
+            c = {}
+        import ia_mensajes
+        return {"tiene_clave": bool(c.get("clave")), "clave_fin": (c.get("clave") or "")[-4:],
+                "modelo": c.get("modelo") or ia_mensajes.MODELO_DEFECTO,
+                "idioma": c.get("idioma", ""), "modelos": ia_mensajes.MODELOS}
+
+    def ia_config_set(self, c):
+        try:
+            with open(self._ruta_ia(), encoding="utf-8") as f:
+                actual = json.load(f)
+        except Exception:
+            actual = {}
+        for k in ("modelo", "idioma"):
+            if k in c:
+                actual[k] = c[k]
+        if c.get("clave") is not None and c.get("clave") != "":
+            actual["clave"] = c["clave"].strip()
+        if c.get("borrar_clave"):
+            actual.pop("clave", None)
+        with open(self._ruta_ia(), "w", encoding="utf-8") as f:
+            json.dump(actual, f)
+        return self.ia_config_get()
+
+    def _ia_conf(self):
+        try:
+            with open(self._ruta_ia(), encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    def ia_probar(self):
+        import httpx
+        import ia_mensajes
+        c = self._ia_conf()
+        if not c.get("clave"):
+            return {"ok": False, "msg": "Primero escribe tu clave de API."}
+
+        async def t():
+            async with httpx.AsyncClient() as cl:
+                return await ia_mensajes.probar(cl, c["clave"], c.get("modelo"))
+        ok, msg = asyncio.run(t())
+        return {"ok": ok, "msg": msg}
+
+    def ia_get(self):
+        return pf.cargar_json(self.perfil, "mensajes_ia.json")
+
+    def ia_set(self, url, obj):
+        d = pf.cargar_json(self.perfil, "mensajes_ia.json")
+        if obj:
+            d[url] = obj
+        else:
+            d.pop(url, None)
+        pf.guardar_json(self.perfil, "mensajes_ia.json", d)
+        return {"ok": True}
+
+    def informes_get(self):
+        return pf.cargar_json(self.perfil, "informes.json")
+
+    def logo_set(self, data_url):
+        p = pf.ruta_perfil(self.perfil)
+        os.makedirs(p, exist_ok=True)
+        with open(os.path.join(p, "logo.txt"), "w", encoding="utf-8") as f:
+            f.write(data_url or "")
+        return {"ok": True}
+
+    def logo_get(self):
+        try:
+            with open(os.path.join(pf.ruta_perfil(self.perfil), "logo.txt"), encoding="utf-8") as f:
+                return f.read()
+        except Exception:
+            return ""
+
+    def _leads_por_url(self, urls):
+        todos = {l.get("url_maps"): l for l in (self.leads or pf.cargar_leads(self.perfil))}
+        return [todos[u] for u in urls if u in todos]
+
+    def _tarea_ocupada(self):
+        return self.corriendo or (getattr(self, "tarea", None) or {}).get("activa")
+
+    def ia_generar(self, urls, objetivo="servicios"):
+        """Redacta mensajes con IA para varios leads, en segundo plano."""
+        conf = self._ia_conf()
+        if not conf.get("clave"):
+            return {"error": "Primero escribe tu clave de API en Ajustes → IA."}
+        if self._tarea_ocupada():
+            return {"error": "Ya hay un proceso en curso."}
+        leads = self._leads_por_url(urls)[:200]
+        if not leads:
+            return {"error": "No hay leads para procesar."}
+        mis = pf.cargar_mensajes(self.perfil)
+        informes = pf.cargar_json(self.perfil, "informes.json")
+        self.tarea = {"activa": True, "tipo": "ia", "hecho": 0, "total": len(leads)}
+
+        def trabajo():
+            import httpx
+            import ia_mensajes
+
+            async def todo():
+                sem = asyncio.Semaphore(3)
+                async with httpx.AsyncClient() as cl:
+                    async def uno(l):
+                        async with sem:
+                            u = l.get("url_maps")
+                            try:
+                                m = await ia_mensajes.redactar(
+                                    cl, conf["clave"], l, mis, objetivo, conf.get("modelo"),
+                                    conf.get("idioma", ""), con_informe=u in informes)
+                                d = pf.cargar_json(self.perfil, "mensajes_ia.json")
+                                m["fecha"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+                                d[u] = m
+                                pf.guardar_json(self.perfil, "mensajes_ia.json", d)
+                                self.log_lines.append(f"✨ {l.get('nombre')}: mensaje listo "
+                                                      f"({m['idioma']})")
+                            except PermissionError as e:
+                                self.log_lines.append(f"✗ IA: {e}")
+                                motor.PARAR.set()
+                            except Exception as e:
+                                self.log_lines.append(f"✗ IA {l.get('nombre')}: {e}")
+                            finally:
+                                self.tarea["hecho"] += 1
+                    await asyncio.gather(*[uno(l) for l in leads])
+            try:
+                motor.PARAR.clear()
+                asyncio.run(todo())
+            finally:
+                self.tarea["activa"] = False
+                self.log_lines.append(f"✨ Mensajes con IA terminados ({self.tarea['hecho']}"
+                                      f"/{self.tarea['total']}).")
+        threading.Thread(target=trabajo, daemon=True).start()
+        return {"ok": True, "total": len(leads)}
+
+    def informes_generar(self, urls, capturas=True):
+        """Crea los PDF de diagnóstico de varios leads, en segundo plano."""
+        if self._tarea_ocupada():
+            return {"error": "Ya hay un proceso en curso."}
+        leads = self._leads_por_url(urls)[:200]
+        if not leads:
+            return {"error": "No hay leads para procesar."}
+        mis = dict(pf.cargar_mensajes(self.perfil), mi_logo=self.logo_get())
+        destino = os.path.join(pf.cargar_config(self.perfil).get("_export_dir") or
+                               pf.ruta_perfil(self.perfil), "informes")
+        os.makedirs(destino, exist_ok=True)
+        self.tarea = {"activa": True, "tipo": "informes", "hecho": 0, "total": len(leads),
+                      "carpeta": destino}
+
+        def trabajo():
+            import httpx
+            import auditoria_web
+            import informe_pdf
+            import capturas as cap
+
+            async def todo():
+                navegador = pw = None
+                if capturas and motor.navegador_instalado():
+                    try:
+                        from playwright.async_api import async_playwright
+                        pw = await async_playwright().start()
+                        navegador = await pw.chromium.launch(headless=True)
+                    except Exception as e:
+                        self.log_lines.append(f"(sin capturas: {e})")
+                async with httpx.AsyncClient(headers={"User-Agent": motor.USER_AGENT},
+                                             verify=False) as cl:
+                    for l in leads:
+                        if motor.PARAR.is_set():
+                            break
+                        lead = dict(l)
+                        try:
+                            # auditoría fresca (sirve también para leads de antes de la v5.5)
+                            a = await auditoria_web.auditar(cl, lead.get("sitio_web", ""),
+                                                            lead.get("categoria", ""))
+                            a.pop("_senales_web", None)
+                            lead.update(a)
+                            esc = cel = None
+                            if navegador and lead.get("sitio_web") and \
+                                    "no carga" not in lead.get("problemas_web", ""):
+                                esc, cel = await cap.capturar(lead["sitio_web"], navegador)
+                            ruta = os.path.join(destino, informe_pdf.nombre_archivo(lead))
+                            informe_pdf.generar(lead, mis, ruta, esc, cel)
+                            d = pf.cargar_json(self.perfil, "informes.json")
+                            d[lead.get("url_maps")] = ruta
+                            pf.guardar_json(self.perfil, "informes.json", d)
+                            self.log_lines.append(f"📄 {lead.get('nombre')}: informe listo")
+                        except Exception as e:
+                            self.log_lines.append(f"✗ Informe {lead.get('nombre')}: {e}")
+                        finally:
+                            self.tarea["hecho"] += 1
+                if navegador:
+                    await navegador.close()
+                if pw:
+                    await pw.stop()
+            try:
+                motor.PARAR.clear()
+                asyncio.run(todo())
+            finally:
+                self.tarea["activa"] = False
+                self.log_lines.append(f"📄 Informes terminados en: {destino}")
+                self.abrir_ruta(destino)
+        threading.Thread(target=trabajo, daemon=True).start()
+        return {"ok": True, "total": len(leads), "carpeta": destino}
+
+    def abrir_ruta(self, ruta):
+        try:
+            if os.name == "nt":
+                os.startfile(ruta)  # noqa
+            return {"ok": True}
+        except Exception:
+            return {"ok": False}
 
     # ---------- países (para la lista "País de los números sin código") ----------
     def paises(self):
