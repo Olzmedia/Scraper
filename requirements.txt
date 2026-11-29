@@ -7,3 +7,4 @@ pywebview==5.1
 pythonnet==3.0.3
 phonenumbers==9.0.44
 reportlab==5.0.1
+tzdata==2025.2

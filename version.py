@@ -1,2 +1,2 @@
 # Fuente única de la versión del proyecto.
-__version__ = "5.8.0"
+__version__ = "5.9.0"

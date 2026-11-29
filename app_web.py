@@ -81,6 +81,12 @@ class Api:
             pf.crear("Predeterminado")
         self.perfil = pf.listar()[0]
         self.leads = pf.cargar_leads(self.perfil)
+        # envío automático de correos (hilo en segundo plano; se activa en Ajustes)
+        import secuencias
+        import respuestas
+        self.motor_envios = secuencias.MotorEnvios(_CtxEnvios(self),
+                                                   revisar_fn=respuestas.revisar)
+        self.motor_envios.iniciar()
 
     def _configurar_logging(self):
         h = BufferLog(self.log_lines)
@@ -343,7 +349,8 @@ class Api:
         """Solo contadores — mucho más liviano para el refresco cada segundo."""
         return {"corriendo": self.corriendo, "n_leads": len(self.leads),
                 "n_log": len(self.log_lines), "navegador": motor.navegador_instalado(),
-                "tarea": dict(getattr(self, "tarea", {}) or {})}
+                "tarea": dict(getattr(self, "tarea", {}) or {}),
+                "envio": dict(self.motor_envios.estado, rev=self.motor_envios.rev)}
 
     def log_desde(self, idx):
         try:
@@ -633,6 +640,149 @@ class Api:
         except Exception:
             return {}
 
+    def seguimiento_actualizar(self, url, obj):
+        """Guarda la etapa de UN lead sin pisar los cambios del envío automático."""
+        seg = pf.cargar_seguimiento(self.perfil)
+        if obj:
+            seg[url] = obj
+        else:
+            seg.pop(url, None)
+        pf.guardar_seguimiento(self.perfil, seg)
+        return {"ok": True}
+
+    def seguimiento_etapa(self, url, etapa):
+        seg = pf.cargar_seguimiento(self.perfil)
+        s = seg.get(url) or {"historial": []}
+        actual = s.get("etapa", "por_contactar")
+        # el envío automático no retrocede etapas más avanzadas
+        orden = ["por_contactar", "contactado", "seguimiento", "respondio", "acepto",
+                 "publicado", "rechazo"]
+        if etapa in ("contactado", "seguimiento") and actual in orden and \
+                orden.index(actual) > orden.index(etapa):
+            return
+        ahora = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M")
+        s.setdefault("historial", []).append({"etapa": etapa, "fecha": ahora})
+        s.update(etapa=etapa, fecha=ahora)
+        seg[url] = s
+        pf.guardar_seguimiento(self.perfil, seg)
+
+    # ================= correo, secuencias, bajas =================
+    def correo_get(self):
+        import correo_envio as ce
+        return ce.publico(ce.cargar(pf.ruta_perfil(self.perfil)))
+
+    def correo_set(self, c):
+        import correo_envio as ce
+        return ce.publico(ce.guardar(pf.ruta_perfil(self.perfil), c or {}))
+
+    def correo_probar(self):
+        import correo_envio as ce
+        c = ce.cargar(pf.ruta_perfil(self.perfil))
+        if not ce.lista(c):
+            return {"ok": False, "msg": "Completa correo, servidor y contraseña de aplicación."}
+        ok_s, ok_i, msg = ce.probar(c)
+        return {"ok": ok_s, "imap": ok_i, "msg": msg}
+
+    def correo_prueba(self):
+        """Se envía a sí mismo el primer correo de un lead de ejemplo."""
+        import correo_envio as ce
+        import secuencias as sq
+        c = ce.cargar(pf.ruta_perfil(self.perfil))
+        if not ce.lista(c):
+            return {"ok": False, "msg": "Primero configura tu correo."}
+        mis = pf.cargar_mensajes(self.perfil)
+        ejemplo = next((l for l in self.leads if l.get("nombre")), {"nombre": "Negocio de ejemplo"})
+        ia = pf.cargar_json(self.perfil, "mensajes_ia.json").get(ejemplo.get("url_maps"), {})
+        asunto = ia.get("asunto") or sq.rellenar(mis.get("email_asunto"), ejemplo, mis)
+        cuerpo = ia.get("correo") or sq.rellenar(mis.get("email_cuerpo"), ejemplo, mis)
+        m, _ = ce.construir(c, c["email"], "[PRUEBA] " + asunto,
+                            f"(Así lo recibiría «{ejemplo.get('nombre')}»)\n\n" + cuerpo)
+        try:
+            err = ce.enviar(c, [m])
+        except Exception as e:
+            return {"ok": False, "msg": str(e)}
+        return {"ok": not err, "msg": err.get(0, f"Enviado a {c['email']}: revisa tu bandeja.")}
+
+    def secuencia_get(self):
+        import secuencias as sq
+        d = pf.cargar_json(self.perfil, "secuencia.json")
+        mis = pf.cargar_mensajes(self.perfil)
+        return {"pasos": d.get("pasos") or sq.PASOS_DEFECTO,
+                "email_ultimo_asunto": mis.get("email_ultimo_asunto",
+                                               sq.ULTIMO_DEFECTO["email_ultimo_asunto"]),
+                "email_ultimo_cuerpo": mis.get("email_ultimo_cuerpo",
+                                               sq.ULTIMO_DEFECTO["email_ultimo_cuerpo"])}
+
+    def secuencia_set(self, d):
+        pf.guardar_json(self.perfil, "secuencia.json", {"pasos": d.get("pasos") or []})
+        mis = pf.cargar_mensajes(self.perfil)
+        for k in ("email_ultimo_asunto", "email_ultimo_cuerpo"):
+            if k in d:
+                mis[k] = d[k]
+        pf.guardar_mensajes(self.perfil, mis)
+        return {"ok": True}
+
+    def envios_get(self):
+        return pf.cargar_json(self.perfil, "envios.json")
+
+    def inscribir(self, urls):
+        import secuencias as sq
+        envios = pf.cargar_json(self.perfil, "envios.json")
+        res = sq.inscribir(envios, self._leads_por_url(urls), pf.cargar_seguimiento(self.perfil),
+                           sq.cargar_bajas(motor.dir_datos()))
+        pf.guardar_json(self.perfil, "envios.json", envios)
+        self.motor_envios.rev += 1
+        return res
+
+    def envio_accion(self, url, accion):
+        envios = pf.cargar_json(self.perfil, "envios.json")
+        st = envios.get(url)
+        if not st:
+            return {"ok": False}
+        if accion == "pausar" and st.get("estado") == "activa":
+            st["estado"] = "pausada"
+        elif accion == "reanudar" and st.get("estado") == "pausada":
+            st["estado"] = "activa"
+        elif accion == "quitar":
+            envios.pop(url, None)
+        pf.guardar_json(self.perfil, "envios.json", envios)
+        self.motor_envios.rev += 1
+        return {"ok": True}
+
+    def envio_activar(self, activo):
+        import correo_envio as ce
+        c = ce.guardar(pf.ruta_perfil(self.perfil), {"envio_activo": bool(activo)})
+        self.motor_envios.proximo_permitido = secuencias_ahora()
+        threading.Thread(target=self.motor_envios.tick, daemon=True).start()
+        return ce.publico(c)
+
+    def revisar_respuestas(self):
+        import correo_envio as ce
+        import respuestas
+        c = ce.cargar(pf.ruta_perfil(self.perfil))
+        if not ce.lista(c):
+            return {"ok": False, "msg": "Primero configura tu correo."}
+        try:
+            cambios = respuestas.revisar(self.motor_envios, c)
+            if cambios:
+                self.motor_envios.rev += 1
+            return {"ok": True, "msg": "Hay respuestas nuevas." if cambios else
+                    "Sin respuestas nuevas."}
+        except Exception as e:
+            return {"ok": False, "msg": f"No se pudo leer la bandeja: {e}"}
+
+    def bajas_get(self):
+        import secuencias as sq
+        return sq.cargar_bajas(motor.dir_datos())
+
+    def bajas_agregar(self, valor):
+        import secuencias as sq
+        return sq.agregar_baja(motor.dir_datos(), valor)
+
+    def bajas_quitar(self, valor):
+        import secuencias as sq
+        return sq.quitar_baja(motor.dir_datos(), valor)
+
     def seguimiento_set(self, seg):
         try:
             pf.guardar_seguimiento(self.perfil, seg or {})
@@ -720,6 +870,48 @@ class Api:
         except Exception as e:
             self.log_lines.append(f"Error al exportar: {e}")
             return {"ok": False}
+
+
+def secuencias_ahora():
+    import secuencias
+    return secuencias.ahora_utc()
+
+
+class _CtxEnvios:
+    """Lo que el motor de envíos necesita de la app (siempre el perfil actual)."""
+
+    def __init__(self, api):
+        self.api = api
+
+    def dir_perfil(self):
+        return pf.ruta_perfil(self.api.perfil)
+
+    def dir_datos(self):
+        return motor.dir_datos()
+
+    def leads_por_url(self):
+        return {l.get("url_maps"): l for l in (self.api.leads or [])}
+
+    def mensajes(self):
+        return pf.cargar_mensajes(self.api.perfil)
+
+    def ia(self):
+        return pf.cargar_json(self.api.perfil, "mensajes_ia.json")
+
+    def ia_conf(self):
+        return self.api._ia_conf()
+
+    def informes(self):
+        return pf.cargar_json(self.api.perfil, "informes.json")
+
+    def objetivo(self):
+        return pf.cargar_config(self.api.perfil).get("objetivo") or "servicios"
+
+    def seguimiento_set_etapa(self, url, etapa):
+        self.api.seguimiento_etapa(url, etapa)
+
+    def log(self, texto):
+        self.api.log_lines.append(texto)
 
 
 def _etiqueta_etapa(e):
