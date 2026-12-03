@@ -50,6 +50,8 @@ public class ScraperService extends Service implements MapsScraper.Listener {
     private volatile int errors = 0;
     private String appVersion = "";
     private final Runnable pollTask = this::poll;
+    private final java.util.List<JSONObject> enrichResults = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+    private volatile String enrichJobId = "";
 
     static void start(Context c) {
         Intent i = new Intent(c, ScraperService.class);
@@ -145,9 +147,10 @@ public class ScraperService extends Service implements MapsScraper.Listener {
         }
         try {
             flushQueue();
+            flushEnrich();
             JSONObject body = new JSONObject();
             boolean working = scraper != null && scraper.isRunning();
-            boolean hasResult = !pendingResult.isEmpty();
+            boolean hasResult = !pendingResult.isEmpty() && enrichResults.isEmpty();
             body.put("ready", !working && !hasResult && jobId.isEmpty());
             if (!jobId.isEmpty()) {
                 body.put("id", jobId);
@@ -220,6 +223,24 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             schedulePoll(500);
             return;
         }
+        if ("enrich".equals(kind) && cmd.optJSONObject("params") != null) {
+            final JSONObject ep = cmd.getJSONObject("params");
+            enrichJobId = id;
+            enrichResults.clear();
+            Live.status = "Buscando correos";
+            Live.working = true;
+            Live.foundJob = 0;
+            Live.log("Nueva tanda: buscar en Google el correo de " + ep.optJSONArray("items").length() + " negocios");
+            updateNotification("Buscando correos en Google");
+            main.post(() -> {
+                try {
+                    scraper.startEnrich(ep, this);
+                } catch (JSONException e) {
+                    onFinish("error", "Tanda inválida");
+                }
+            });
+            return;
+        }
         if (!"search".equals(kind) || cmd.optJSONObject("params") == null) {
             pendingResult = "error";
             return;
@@ -277,6 +298,46 @@ public class ScraperService extends Service implements MapsScraper.Listener {
                 Live.log("No se pudo enviar (" + e.getClass().getSimpleName() + "). Se reintenta luego.");
                 return;
             }
+        }
+    }
+
+    /** Manda a WordPress lo que se encontró en Google (antes de avisar que la tanda terminó). */
+    private void flushEnrich() {
+        if (enrichResults.isEmpty() || enrichJobId.isEmpty()) {
+            return;
+        }
+        JSONArray arr = new JSONArray();
+        java.util.List<JSONObject> copy;
+        synchronized (enrichResults) {
+            copy = new java.util.ArrayList<>(enrichResults);
+        }
+        for (JSONObject o : copy) {
+            arr.put(o);
+        }
+        try {
+            JSONObject body = new JSONObject();
+            body.put("id", enrichJobId);
+            body.put("results", arr);
+            JSONObject r = Api.post(this, "enrich", body, 60000);
+            Live.log("Resultados de Google enviados (" + r.optInt("recibidos") + ")");
+            enrichResults.removeAll(copy);
+        } catch (Api.ApiException e) {
+            if (e.code == 409 || e.permanent()) {
+                enrichResults.removeAll(copy);
+                Live.log("WordPress no aceptó los resultados de Google: " + e.getMessage());
+            } else {
+                Live.log("No se pudieron enviar los resultados de Google; se reintenta.");
+            }
+        } catch (Exception e) {
+            Live.log("No se pudieron enviar los resultados de Google; se reintenta.");
+        }
+    }
+
+    @Override
+    public void onEnrich(JSONObject result) {
+        enrichResults.add(result);
+        if (result.optJSONArray("organic") != null && result.optJSONArray("organic").toString().contains("@")) {
+            Live.foundJob++;
         }
     }
 

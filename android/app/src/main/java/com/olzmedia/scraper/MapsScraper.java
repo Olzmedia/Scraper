@@ -42,6 +42,9 @@ final class MapsScraper {
 
         /** result: done | stopped | error | blocked */
         void onFinish(String result, String message);
+
+        /** Resultados de Google para un negocio sin correo: {pid, organic[], kg_website}. */
+        void onEnrich(JSONObject result);
     }
 
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -52,6 +55,8 @@ final class MapsScraper {
     private final Random rnd = new Random();
     private final String listJs;
     private final String placeJs;
+    private final String searchJs;
+    private boolean enrichMode;
     final WebView web;
 
     private Listener listener;
@@ -80,6 +85,7 @@ final class MapsScraper {
         this.ctx = ctx.getApplicationContext();
         listJs = asset("olz_list.js");
         placeJs = asset("olz_place.js");
+        searchJs = asset("olz_search.js");
         web = new WebView(this.ctx);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -140,8 +146,93 @@ final class MapsScraper {
         this.foundJob = 0;
         this.running = true;
         this.stopRequested = false;
+        this.enrichMode = false;
         layoutOffscreen();
         nextItem();
+    }
+
+    /** Busca en Google el correo de negocios que no lo tienen. */
+    void startEnrich(JSONObject params, Listener l) throws JSONException {
+        this.listener = l;
+        this.items = params.getJSONArray("items");
+        this.itemIndex = 0;
+        this.foundJob = 0;
+        this.running = true;
+        this.stopRequested = false;
+        this.enrichMode = true;
+        layoutOffscreen();
+        nextSearch();
+    }
+
+    private void nextSearch() {
+        if (stopRequested) {
+            finish("stopped", "Detenido");
+            return;
+        }
+        if (itemIndex >= items.length()) {
+            finish("done", "Búsqueda de correos terminada (" + items.length() + " negocios)");
+            return;
+        }
+        final JSONObject it = items.optJSONObject(itemIndex);
+        if (it == null) {
+            itemIndex++;
+            nextSearch();
+            return;
+        }
+        String url;
+        try {
+            url = "https://www.google.com/search?q=" + URLEncoder.encode(it.optString("q"), "UTF-8")
+                    + "&hl=es&gl=" + URLEncoder.encode(it.optString("gl", "co"), "UTF-8") + "&num=10&pws=0";
+        } catch (IOException e) {
+            itemIndex++;
+            nextSearch();
+            return;
+        }
+        Live.detail = "Buscando correo " + (itemIndex + 1) + " de " + items.length() + ": " + it.optString("q");
+        Live.log("Google: " + it.optString("q"));
+        polls = 0;
+        final int t = ++token;
+        web.loadUrl(url);
+        h.postDelayed(() -> pollSearch(t, it), 2500);
+    }
+
+    private void pollSearch(final int t, final JSONObject it) {
+        if (t != token || !running) {
+            return;
+        }
+        polls++;
+        web.evaluateJavascript(searchJs, value -> {
+            if (t != token || !running) {
+                return;
+            }
+            JSONObject r = parse(value);
+            if (r != null && r.optBoolean("blocked")) {
+                finish("blocked", "Google pidió verificación (captcha)");
+                return;
+            }
+            if (r != null && r.optBoolean("consent")) {
+                finish("error", "Google pide aceptar cookies en este teléfono: abre «Ver el navegador» y acepta");
+                return;
+            }
+            if ((r == null || !r.optBoolean("ready")) && polls < 8) {
+                h.postDelayed(() -> pollSearch(t, it), 1200);
+                return;
+            }
+            token++;
+            JSONObject out = new JSONObject();
+            try {
+                out.put("pid", it.optInt("pid"));
+                out.put("organic", r == null ? new JSONArray() : r.optJSONArray("organic") == null ? new JSONArray() : r.optJSONArray("organic"));
+                out.put("kg_website", r == null ? "" : r.optString("kg_website", ""));
+            } catch (JSONException ignored) {
+                // Solo texto y listas: no falla.
+            }
+            listener.onEnrich(out);
+            itemIndex++;
+            listener.onProgress(itemIndex, "Correo buscado " + itemIndex + " de " + items.length());
+            // Más pausa que en Maps: Google Search es más estricto.
+            h.postDelayed(this::nextSearch, 5000 + rnd.nextInt(4000));
+        });
     }
 
     void stop() {
