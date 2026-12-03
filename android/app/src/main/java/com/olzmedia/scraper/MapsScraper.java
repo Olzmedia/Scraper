@@ -57,6 +57,7 @@ final class MapsScraper {
     private final String placeJs;
     private final String searchJs;
     private boolean enrichMode;
+    private String lastUrl = "https://www.google.com/";
     final WebView web;
 
     private Listener listener;
@@ -111,6 +112,13 @@ final class MapsScraper {
                 super.onPageStarted(view, url, favicon);
             }
         });
+        // Dentro de la pantalla con scroll, los toques en el navegador son para el navegador (resolver la verificación).
+        web.setOnTouchListener((v, e) -> {
+            if (v.getParent() != null) {
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
+        });
         layoutOffscreen();
     }
 
@@ -124,6 +132,29 @@ final class MapsScraper {
         }
         web.onResume();
         web.resumeTimers();
+    }
+
+    /** Vuelve a abrir la verificación con imágenes y zoom, para que se pueda resolver a mano. */
+    void showCaptcha() {
+        WebSettings s = web.getSettings();
+        s.setBlockNetworkImage(false);
+        s.setLoadsImagesAutomatically(true);
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        s.setLoadWithOverviewMode(false);
+        s.setUseWideViewPort(false);
+        web.stopLoading();
+        web.loadUrl(lastUrl);
+    }
+
+    /** Después de resolverla: sin imágenes otra vez (más rápido y menos datos). */
+    private void normalMode() {
+        WebSettings s = web.getSettings();
+        s.setBlockNetworkImage(true);
+        s.setLoadsImagesAutomatically(false);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
     }
 
     boolean isRunning() {
@@ -147,6 +178,7 @@ final class MapsScraper {
         this.running = true;
         this.stopRequested = false;
         Live.captcha = false;
+        normalMode();
         this.enrichMode = false;
         layoutOffscreen();
         nextItem();
@@ -161,6 +193,7 @@ final class MapsScraper {
         this.running = true;
         this.stopRequested = false;
         Live.captcha = false;
+        normalMode();
         this.enrichMode = true;
         layoutOffscreen();
         nextSearch();
@@ -194,6 +227,7 @@ final class MapsScraper {
         Live.log("Google: " + it.optString("q"));
         polls = 0;
         final int t = ++token;
+        lastUrl = url;
         web.loadUrl(url);
         h.postDelayed(() -> pollSearch(t, it), 2500);
     }
@@ -251,6 +285,7 @@ final class MapsScraper {
         if ("blocked".equals(result)) {
             // Se deja la página de verificación abierta para que el usuario la resuelva en la app.
             Live.captcha = true;
+            showCaptcha();
         } else {
             web.stopLoading();
             web.loadUrl("about:blank");
@@ -293,6 +328,7 @@ final class MapsScraper {
         Live.detail = "Buscando «" + q + "» · punto " + (itemIndex + 1) + " de " + items.length();
         Live.log("Buscando «" + query + "» (punto " + (itemIndex + 1) + "/" + items.length() + ")");
         final int t = ++token;
+        lastUrl = url;
         web.loadUrl(url);
         h.postDelayed(() -> pollList(t), 3500);
     }
@@ -395,6 +431,7 @@ final class MapsScraper {
         final String link = toVisit.get(visitIndex);
         final int t = ++token;
         polls = 0;
+        lastUrl = link;
         web.loadUrl(link);
         h.postDelayed(() -> pollPlace(t, link), 2500);
         h.postDelayed(() -> {

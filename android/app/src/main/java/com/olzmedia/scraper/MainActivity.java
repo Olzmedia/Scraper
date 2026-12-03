@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     private CheckBox showBrowser;
     private FrameLayout browserBox;
     private LinearLayout captchaCard;
+    private FrameLayout captchaBox;
     private boolean dimmed;
 
     private final Runnable tick = new Runnable() {
@@ -137,6 +138,19 @@ public class MainActivity extends Activity {
             }
             toast("Listo, sigue buscando.");
         });
+        Button reload = button("Volver a mostrar la verificación", false);
+        reload.setOnClickListener(v -> {
+            ScraperService s = ScraperService.instance;
+            if (s != null && s.scraper != null) {
+                s.scraper.showCaptcha();
+            }
+        });
+        captchaBox = new FrameLayout(this);
+        captchaBox.setBackgroundColor(Color.WHITE);
+        LinearLayout.LayoutParams cbl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(520));
+        cbl.topMargin = dp(10);
+        captchaCard.addView(captchaBox, cbl);
+        captchaCard.addView(reload);
         captchaCard.addView(solved);
         captchaCard.setVisibility(View.GONE);
 
@@ -260,7 +274,10 @@ public class MainActivity extends Activity {
         battery.setEnabled(!ignoring);
         applyScreen();
         captchaCard.setVisibility(on && Live.captcha ? View.VISIBLE : View.GONE);
-        if ((showBrowser.isChecked() || Live.captcha) && on && browserBox.getChildCount() == 0) {
+        if (!Live.captcha && captchaBox.getChildCount() > 0) {
+            detachBrowser();
+        }
+        if (on && (Live.captcha ? captchaBox.getChildCount() == 0 : (showBrowser.isChecked() && browserBox.getChildCount() == 0))) {
             attachBrowser();
         }
     }
@@ -289,23 +306,31 @@ public class MainActivity extends Activity {
             detachBrowser();
             return;
         }
+        FrameLayout target = Live.captcha ? captchaBox : browserBox;
         WebView w = s.scraper.web;
-        if (w.getParent() == browserBox) {
+        if (w.getParent() == target) {
             return;
         }
         if (w.getParent() instanceof ViewGroup) {
             ((ViewGroup) w.getParent()).removeView(w);
         }
-        browserBox.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        target.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (Live.captcha) {
+            w.requestFocus();
+        }
     }
 
     private void detachBrowser() {
-        if (browserBox != null && browserBox.getChildCount() > 0) {
-            browserBox.removeAllViews();
-            ScraperService s = ScraperService.instance;
-            if (s != null && s.scraper != null) {
-                s.scraper.layoutOffscreen();
+        boolean had = false;
+        for (FrameLayout box : new FrameLayout[]{browserBox, captchaBox}) {
+            if (box != null && box.getChildCount() > 0) {
+                box.removeAllViews();
+                had = true;
             }
+        }
+        ScraperService s = ScraperService.instance;
+        if (had && s != null && s.scraper != null) {
+            s.scraper.layoutOffscreen();
         }
     }
 
