@@ -1,0 +1,39 @@
+package com.olzmedia.scraper;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
+import java.util.Date;
+import java.util.Iterator;
+import java.util.Locale;
+
+/** Estado en vivo que la pantalla principal lee cada segundo. */
+final class Live {
+    private Live() {}
+
+    static volatile String status = "Detenido";
+    static volatile String detail = "";
+    static volatile boolean connected = false;
+    static volatile boolean working = false;
+    static volatile int foundJob = 0;
+    static volatile int foundToday = 0;
+
+    private static final ArrayDeque<String> LOG = new ArrayDeque<>();
+    private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm:ss", Locale.US);
+
+    static synchronized void log(String line) {
+        LOG.addFirst(TIME.format(new Date()) + "  " + line);
+        while (LOG.size() > 120) {
+            LOG.removeLast();
+        }
+    }
+
+    static synchronized String logText() {
+        StringBuilder b = new StringBuilder();
+        Iterator<String> it = LOG.iterator();
+        int n = 0;
+        while (it.hasNext() && n++ < 60) {
+            b.append(it.next()).append('\n');
+        }
+        return b.toString();
+    }
+}

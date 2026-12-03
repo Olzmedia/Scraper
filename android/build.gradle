@@ -1,0 +1,4 @@
+plugins {
+    // Mismas versiones que la app de Colabella: AGP 8.11 + Gradle 8.13
+    id 'com.android.application' version '8.11.1' apply false
+}

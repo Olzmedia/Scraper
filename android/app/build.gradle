@@ -1,0 +1,51 @@
+plugins {
+    id 'com.android.application'
+}
+
+def leer = { String nombre ->
+    System.getenv(nombre) ?: (project.hasProperty(nombre) ? project.property(nombre) : null)
+}
+
+android {
+    namespace 'com.olzmedia.scraper'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.olzmedia.scraper"
+        minSdk 24
+        targetSdk 36
+        def codigo = (leer('VERSION_CODE') ?: '1') as int
+        versionCode codigo
+        versionName "1.0." + codigo
+    }
+
+    // Siempre la misma firma: así cada APK nueva se instala encima de la anterior sin borrar datos.
+    signingConfigs {
+        olz {
+            storeFile file('olz-scraper.keystore')
+            storePassword 'olzscraper'
+            keyAlias 'olz'
+            keyPassword 'olzscraper'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.olz
+        }
+        debug {
+            signingConfig signingConfigs.olz
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

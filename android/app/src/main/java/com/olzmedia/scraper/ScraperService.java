@@ -1,0 +1,359 @@
+package com.olzmedia.scraper;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.PowerManager;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Servicio que sigue vivo con la pantalla apagada (notificación fija). Cada 20–30 s le pregunta
+ * al plugin si hay búsquedas, las hace con {@link MapsScraper} y manda los negocios a WordPress.
+ */
+public class ScraperService extends Service implements MapsScraper.Listener {
+
+    static final String ACTION_STOP = "com.olzmedia.scraper.STOP";
+    private static final String CHANNEL = "olz_scraper";
+    private static final int NOTIF_ID = 7;
+
+    static volatile ScraperService instance;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private HandlerThread netThread;
+    private Handler net;
+    private PowerManager.WakeLock wake;
+    private WifiManager.WifiLock wifi;
+    MapsScraper scraper;
+
+    // Trabajo actual (lo asigna el plugin)
+    private volatile String jobId = "";
+    private volatile String jobKind = "";
+    private volatile int jobProgress = 0;
+    private volatile String pendingResult = "";
+    private volatile String pendingMessage = "";
+    private volatile int pollSeconds = 20;
+    private volatile int errors = 0;
+    private String appVersion = "";
+    private final Runnable pollTask = this::poll;
+
+    static void start(Context c) {
+        Intent i = new Intent(c, ScraperService.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            c.startForegroundService(i);
+        } else {
+            c.startService(i);
+        }
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        instance = this;
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            appVersion = pi.versionName;
+        } catch (Exception ignored) {
+            appVersion = "?";
+        }
+        startInForeground("Conectando con tu web…");
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "olz:scraper");
+        wake.setReferenceCounted(false);
+        wake.acquire();
+        WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+        if (wm != null) {
+            wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "olz:scraper");
+            wifi.setReferenceCounted(false);
+            wifi.acquire();
+        }
+        scraper = new MapsScraper(this);
+        netThread = new HandlerThread("olz-net");
+        netThread.start();
+        net = new Handler(netThread.getLooper());
+        Live.status = "Conectando";
+        Live.log("Servicio iniciado (app " + appVersion + ")");
+        schedulePoll(0);
+    }
+
+    private void schedulePoll(long delayMs) {
+        Handler n = net;
+        if (n != null && instance == this) {
+            n.removeCallbacks(pollTask);
+            n.postDelayed(pollTask, delayMs);
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            Prefs.setEnabled(this, false);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        return START_STICKY;
+    }
+
+    @Override
+    public void onDestroy() {
+        instance = null;
+        Live.status = "Detenido";
+        Live.detail = "";
+        Live.working = false;
+        Live.connected = false;
+        Live.log("Servicio detenido");
+        if (scraper != null) {
+            scraper.stop();
+            scraper.web.destroy();
+        }
+        if (netThread != null) {
+            netThread.quitSafely();
+        }
+        if (wake != null && wake.isHeld()) {
+            wake.release();
+        }
+        if (wifi != null && wifi.isHeld()) {
+            wifi.release();
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+
+    // ---------- Conversación con el plugin (hilo de red) ----------
+
+    private void poll() {
+        if (instance != this) {
+            return;
+        }
+        try {
+            flushQueue();
+            JSONObject body = new JSONObject();
+            boolean working = scraper != null && scraper.isRunning();
+            boolean hasResult = !pendingResult.isEmpty();
+            body.put("ready", !working && !hasResult && jobId.isEmpty());
+            if (!jobId.isEmpty()) {
+                body.put("id", jobId);
+                body.put("progress", jobProgress);
+                if (hasResult) {
+                    body.put("result", pendingResult);
+                }
+            }
+            body.put("found", Live.foundJob);
+            body.put("status", statusLine());
+            body.put("app", appVersion);
+            JSONObject r = Api.post(this, "control", body, 30000);
+            errors = 0;
+            Live.connected = true;
+            if (hasResult) {
+                Live.log("Resultado enviado: " + pendingResult);
+                pendingResult = "";
+                pendingMessage = "";
+                jobId = "";
+                jobKind = "";
+                jobProgress = 0;
+            }
+            pollSeconds = Math.max(10, Math.min(120, r.optInt("poll", 20)));
+            String stop = r.optString("stop", "");
+            if (!stop.isEmpty() && !"null".equals(stop) && stop.equals(jobId)) {
+                Live.log("WordPress pidió detener");
+                main.post(() -> scraper.stop());
+            }
+            JSONObject cmd = r.optJSONObject("command");
+            if (cmd != null) {
+                handleCommand(cmd);
+            } else if (!working && jobId.isEmpty()) {
+                Live.status = "En espera";
+                Live.detail = "Sin búsquedas pendientes. Crea una campaña con la fuente «Teléfono Android».";
+                Live.working = false;
+                updateNotification("En espera de campañas");
+            }
+        } catch (Api.ApiException e) {
+            onNetError(e.code == 401 ? "La clave no es válida: genera otra en WordPress → Teléfono" : e.code == 403 ? "WordPress rechazó la conexión: " + e.getMessage() : e.getMessage());
+        } catch (Exception e) {
+            onNetError("Sin conexión con la web (" + e.getClass().getSimpleName() + ")");
+        }
+        schedulePoll((scraper != null && scraper.isRunning() ? Math.min(pollSeconds, 20) : pollSeconds) * 1000L);
+    }
+
+    private void onNetError(String msg) {
+        errors++;
+        Live.connected = false;
+        if (errors == 1 || errors % 10 == 0) {
+            Live.log(msg);
+        }
+        if (scraper == null || !scraper.isRunning()) {
+            Live.status = "Sin conexión";
+            Live.detail = msg;
+            updateNotification(msg);
+        }
+        pollSeconds = Math.min(120, 20 + errors * 10);
+    }
+
+    private void handleCommand(JSONObject cmd) throws JSONException {
+        String id = cmd.getString("id");
+        String kind = cmd.optString("kind");
+        jobId = id;
+        jobKind = kind;
+        jobProgress = 0;
+        if ("sync".equals(kind)) {
+            Live.log("WordPress pidió mandar lo pendiente");
+            flushQueue();
+            pendingResult = "done";
+            schedulePoll(500);
+            return;
+        }
+        if (!"search".equals(kind) || cmd.optJSONObject("params") == null) {
+            pendingResult = "error";
+            return;
+        }
+        final JSONObject params = cmd.getJSONObject("params");
+        JSONArray items = params.optJSONArray("items");
+        Live.status = "Buscando";
+        Live.working = true;
+        Live.foundJob = 0;
+        Live.log("Nueva tanda: " + params.optString("name") + " (" + (items == null ? 0 : items.length()) + " puntos)");
+        updateNotification("Buscando: " + params.optString("name"));
+        main.post(() -> {
+            try {
+                scraper.start(params, this);
+            } catch (JSONException e) {
+                onFinish("error", "Tanda inválida");
+            }
+        });
+    }
+
+    private void flushQueue() {
+        Queue q = Queue.get(this);
+        int guard = 0;
+        while (guard++ < 40) {
+            Queue.Batch b = q.next(25);
+            if (b.rows.isEmpty()) {
+                return;
+            }
+            try {
+                JSONObject body = new JSONObject();
+                body.put("authorized", true);
+                if (b.campaign > 0) {
+                    body.put("campaign_id", b.campaign);
+                }
+                JSONArray rows = new JSONArray();
+                for (JSONObject r : b.rows) {
+                    rows.put(r);
+                }
+                body.put("rows", rows);
+                JSONObject r = Api.post(this, "import", body, 60000);
+                q.markSent(b.ids);
+                int nuevos = r.optInt("nuevos");
+                Live.foundToday += nuevos;
+                Live.log("Enviados " + b.rows.size() + " a WordPress: " + nuevos + " nuevos, " + r.optInt("duplicados") + " ya estaban");
+            } catch (Api.ApiException e) {
+                if (e.permanent()) {
+                    // WordPress no acepta este lote: se descarta para no trabar la cola.
+                    q.markSent(b.ids);
+                    Live.log("WordPress rechazó un lote (" + e.getMessage() + "); se descarta");
+                } else {
+                    Live.log("No se pudo enviar: " + e.getMessage() + ". Se reintenta luego.");
+                    return;
+                }
+            } catch (Exception e) {
+                Live.log("No se pudo enviar (" + e.getClass().getSimpleName() + "). Se reintenta luego.");
+                return;
+            }
+        }
+    }
+
+    private String statusLine() {
+        if (scraper != null && scraper.isRunning()) {
+            return Live.detail + " · " + Live.foundJob + " nuevos";
+        }
+        int p = Queue.get(this).pending();
+        return "En espera" + (p > 0 ? " · " + p + " por enviar" : "");
+    }
+
+    // ---------- Avisos del scraper (hilo principal) ----------
+
+    @Override
+    public boolean onRow(int campaignId, JSONObject row) {
+        boolean isNew = Queue.get(this).add(campaignId, row);
+        if (isNew) {
+            updateNotification("Buscando · " + (Live.foundJob + 1) + " negocios nuevos");
+        }
+        return isNew;
+    }
+
+    @Override
+    public void onProgress(int done, String status) {
+        jobProgress = done;
+        Live.log(status);
+        net.post(this::flushQueue);
+    }
+
+    @Override
+    public void onFinish(String result, String message) {
+        Live.working = false;
+        Live.status = "blocked".equals(result) ? "Pausa por captcha" : "En espera";
+        Live.detail = message;
+        Live.log(message);
+        updateNotification(message);
+        pendingMessage = message;
+        pendingResult = result;
+        schedulePoll(500);
+    }
+
+    // ---------- Notificación ----------
+
+    private Notification buildNotification(String text) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL, "Búsqueda en segundo plano", NotificationManager.IMPORTANCE_LOW);
+            ch.setShowBadge(false);
+            nm.createNotificationChannel(ch);
+        }
+        int flags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), flags);
+        PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ScraperService.class).setAction(ACTION_STOP), flags);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        b.setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle("OLZ Scraper")
+                .setContentText(text)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(open)
+                .addAction(new Notification.Action.Builder(null, "Detener", stop).build());
+        return b.build();
+    }
+
+    private void startInForeground(String text) {
+        Notification n = buildNotification(text);
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+        } else {
+            startForeground(NOTIF_ID, n);
+        }
+    }
+
+    private void updateNotification(String text) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.notify(NOTIF_ID, buildNotification(text));
+        }
+    }
+}
