@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     private CheckBox keepScreen;
     private CheckBox showBrowser;
     private FrameLayout browserBox;
+    private LinearLayout captchaCard;
     private boolean dimmed;
 
     private final Runnable tick = new Runnable() {
@@ -119,6 +120,25 @@ public class MainActivity extends Activity {
         toggle = button("", true);
         toggle.setOnClickListener(v -> onToggle());
         st.addView(toggle);
+
+        // Verificación de Google (captcha) que el usuario puede resolver
+        captchaCard = card(root);
+        TextView ct = label("Google pide verificación", YELLOW, 17);
+        ct.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        captchaCard.addView(ct);
+        captchaCard.addView(label("Resuélvela en el navegador de abajo (marca la casilla o elige las imágenes) y toca el botón. Si no puedes ahora, el teléfono sigue solo más tarde.", TEXT, 14));
+        Button solved = button("Ya la resolví, seguir", true);
+        solved.setOnClickListener(v -> {
+            ScraperService s = ScraperService.instance;
+            if (s != null) {
+                s.unblock();
+            } else {
+                Live.captcha = false;
+            }
+            toast("Listo, sigue buscando.");
+        });
+        captchaCard.addView(solved);
+        captchaCard.setVisibility(View.GONE);
 
         // Conexión
         LinearLayout cn = card(root);
@@ -239,7 +259,8 @@ public class MainActivity extends Activity {
         battery.setText(ignoring ? "Ahorro de batería: desactivado ✓" : "Quitar el ahorro de batería");
         battery.setEnabled(!ignoring);
         applyScreen();
-        if (showBrowser.isChecked() && on && browserBox.getChildCount() == 0) {
+        captchaCard.setVisibility(on && Live.captcha ? View.VISIBLE : View.GONE);
+        if ((showBrowser.isChecked() || Live.captcha) && on && browserBox.getChildCount() == 0) {
             attachBrowser();
         }
     }
@@ -264,7 +285,7 @@ public class MainActivity extends Activity {
 
     private void attachBrowser() {
         ScraperService s = ScraperService.instance;
-        if (s == null || s.scraper == null || !showBrowser.isChecked()) {
+        if (s == null || s.scraper == null || (!showBrowser.isChecked() && !Live.captcha)) {
             detachBrowser();
             return;
         }

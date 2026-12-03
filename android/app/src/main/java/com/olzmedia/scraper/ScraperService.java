@@ -162,9 +162,17 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             body.put("found", Live.foundJob);
             body.put("status", statusLine());
             body.put("app", appVersion);
+            final boolean sendUnblock = Live.unblocked;
+            if (sendUnblock) {
+                body.put("unblocked", true);
+            }
             JSONObject r = Api.post(this, "control", body, 30000);
             errors = 0;
             Live.connected = true;
+            if (sendUnblock) {
+                Live.unblocked = false;
+                Live.log("Verificación resuelta: se sigue buscando");
+            }
             if (hasResult) {
                 Live.log("Resultado enviado: " + pendingResult);
                 pendingResult = "";
@@ -208,6 +216,16 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             updateNotification(msg);
         }
         pollSeconds = Math.min(120, 20 + errors * 10);
+    }
+
+    /** El usuario resolvió el captcha en la app. */
+    void unblock() {
+        Live.captcha = false;
+        Live.unblocked = true;
+        Live.status = "En espera";
+        Live.detail = "Verificación resuelta";
+        updateNotification("Verificación resuelta: sigue buscando");
+        schedulePoll(300);
     }
 
     private void handleCommand(JSONObject cmd) throws JSONException {
@@ -370,7 +388,10 @@ public class ScraperService extends Service implements MapsScraper.Listener {
     @Override
     public void onFinish(String result, String message) {
         Live.working = false;
-        Live.status = "blocked".equals(result) ? "Pausa por captcha" : "En espera";
+        Live.status = "blocked".equals(result) ? "Google pide verificación" : "En espera";
+        if ("blocked".equals(result)) {
+            message = message + ". Abre la app, resuélvela en el navegador y toca «Ya la resolví». Si no, sigue sola más tarde.";
+        }
         Live.detail = message;
         Live.log(message);
         updateNotification(message);

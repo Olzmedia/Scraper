@@ -146,6 +146,7 @@ final class MapsScraper {
         this.foundJob = 0;
         this.running = true;
         this.stopRequested = false;
+        Live.captcha = false;
         this.enrichMode = false;
         layoutOffscreen();
         nextItem();
@@ -159,6 +160,7 @@ final class MapsScraper {
         this.foundJob = 0;
         this.running = true;
         this.stopRequested = false;
+        Live.captcha = false;
         this.enrichMode = true;
         layoutOffscreen();
         nextSearch();
@@ -231,7 +233,7 @@ final class MapsScraper {
             itemIndex++;
             listener.onProgress(itemIndex, "Correo buscado " + itemIndex + " de " + items.length());
             // Más pausa que en Maps: Google Search es más estricto.
-            h.postDelayed(this::nextSearch, 5000 + rnd.nextInt(4000));
+            h.postDelayed(this::nextSearch, 15000 + rnd.nextInt(15000));
         });
     }
 
@@ -246,8 +248,13 @@ final class MapsScraper {
         running = false;
         token++;
         h.removeCallbacksAndMessages(null);
-        web.stopLoading();
-        web.loadUrl("about:blank");
+        if ("blocked".equals(result)) {
+            // Se deja la página de verificación abierta para que el usuario la resuelva en la app.
+            Live.captcha = true;
+        } else {
+            web.stopLoading();
+            web.loadUrl("about:blank");
+        }
         listener.onFinish(result, msg);
     }
 

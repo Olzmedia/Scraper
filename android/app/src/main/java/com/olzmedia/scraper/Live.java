@@ -16,6 +16,10 @@ final class Live {
     static volatile boolean working = false;
     static volatile int foundJob = 0;
     static volatile int foundToday = 0;
+    /** Google pidió verificación y la página quedó abierta para resolverla a mano. */
+    static volatile boolean captcha = false;
+    /** El usuario dijo que ya la resolvió: se avisa a WordPress en la próxima consulta. */
+    static volatile boolean unblocked = false;
 
     private static final ArrayDeque<String> LOG = new ArrayDeque<>();
     private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm:ss", Locale.US);
