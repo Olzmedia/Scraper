@@ -49,6 +49,10 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".MetricActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".ProspectActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />

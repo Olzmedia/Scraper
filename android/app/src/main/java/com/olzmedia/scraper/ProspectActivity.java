@@ -99,7 +99,10 @@ public class ProspectActivity extends Activity {
         Button tel = d.optString("tel").isEmpty() ? null : Ui.button(this, "Llamar", Ui.LINE, Ui.TEXT);
         Button mail = d.optString("mailto").isEmpty() ? null : Ui.button(this, "Correo", Ui.LINE, Ui.TEXT);
         if (wa != null) {
-            wa.setOnClickListener(v -> Ui.open(this, d.optString("wa")));
+            wa.setOnClickListener(v -> {
+                Ui.open(this, d.optString("wa"));
+                Ui.api(this, "contact", Ui.json("op", "wa_log", "id", id, "why", "desde la ficha"), r -> { }, e -> { });
+            });
         }
         if (tel != null) {
             tel.setOnClickListener(v -> Ui.open(this, d.optString("tel")));

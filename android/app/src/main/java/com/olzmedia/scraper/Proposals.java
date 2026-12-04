@@ -92,6 +92,7 @@ final class Proposals {
         if (!wa.isEmpty()) {
             d.setPositiveButton("WhatsApp", (x, y) -> {
                 Ui.open(a, wa);
+                Ui.api(a, "contact", Ui.json("op", "wa_log", "id", id, "why", "propuesta"), rr -> { }, e -> { });
                 if (done != null) {
                     done.run();
                 }

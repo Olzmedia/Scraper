@@ -338,6 +338,10 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    private void goMetric(String metric, String period) {
+        startActivity(new Intent(this, MetricActivity.class).putExtra("metric", metric).putExtra("period", period));
+    }
+
     private void goBusiness(String filter) {
         Intent i = new Intent(this, ProspectsActivity.class).putExtra("filter", filter);
         i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
@@ -356,15 +360,16 @@ public class MainActivity extends Activity {
         LinearLayout c = Ui.card(this, summaryBox);
         TextView h1 = Ui.title(this, "Hoy", 17);
         c.addView(h1);
+        c.addView(Ui.label(this, "Toca un número para ver quiénes son.", MUTED, 12));
         c.addView(Ui.row(this,
-                tile(s.optInt("sent") + "/" + s.optInt("limit"), "correos enviados", s.optBoolean("paused") ? Ui.RED : YELLOW, () -> Nav.go(this, Nav.MAIL)),
-                tile(String.valueOf(d.optInt("abiertos")), "los abrieron", CYAN, () -> Nav.go(this, Nav.MAIL))));
+                tile(s.optInt("sent") + "/" + s.optInt("limit"), "correos enviados", s.optBoolean("paused") ? Ui.RED : YELLOW, () -> goMetric("enviados", "today")),
+                tile(String.valueOf(d.optInt("abiertos")), "los abrieron", CYAN, () -> goMetric("abiertos", "today"))));
         c.addView(Ui.row(this,
-                tile(String.valueOf(d.optInt("diagnostico")), "vieron su diagnóstico", TEXT, null),
-                tile(String.valueOf(d.optInt("respondieron")), "respondieron", Ui.OK, () -> Nav.go(this, Nav.CONTACT))));
+                tile(String.valueOf(d.optInt("diagnostico")), "vieron su diagnóstico", TEXT, () -> goMetric("diagnostico", "today")),
+                tile(String.valueOf(d.optInt("respondieron")), "respondieron", Ui.OK, () -> goMetric("respondieron", "today"))));
         c.addView(Ui.row(this,
-                tile(String.valueOf(d.optInt("encontrados")), "negocios nuevos", TEXT, null),
-                tile(String.valueOf(d.optInt("whatsapp")), "WhatsApp enviados", Ui.GREEN, null)));
+                tile(String.valueOf(d.optInt("encontrados")), "negocios nuevos", TEXT, () -> goMetric("encontrados", "today")),
+                tile(String.valueOf(d.optInt("whatsapp")), "WhatsApp enviados", Ui.GREEN, () -> goMetric("whatsapp", "today"))));
         TextView sendTxt = Ui.label(this, s.optString("text"), s.optBoolean("paused") ? Ui.RED : MUTED, 13);
         sendTxt.setPadding(0, dp(10), 0, 0);
         c.addView(sendTxt);
@@ -372,13 +377,17 @@ public class MainActivity extends Activity {
         LinearLayout k = Ui.card(this, summaryBox);
         k.addView(Ui.title(this, "Últimos 7 días", 17));
         k.addView(Ui.row(this,
-                tile(String.valueOf(w.optInt("enviados")), "correos", YELLOW, () -> Nav.go(this, Nav.MAIL)),
-                tile(String.valueOf(w.optInt("abiertos")), "abiertos", CYAN, null),
-                tile(String.valueOf(w.optInt("respondieron")), "respuestas", Ui.OK, () -> goBusiness("respondio"))));
+                tile(String.valueOf(w.optInt("enviados")), "correos", YELLOW, () -> goMetric("enviados", "week")),
+                tile(String.valueOf(w.optInt("abiertos")), "abiertos", CYAN, () -> goMetric("abiertos", "week")),
+                tile(String.valueOf(w.optInt("respondieron")), "respuestas", Ui.OK, () -> goMetric("respondieron", "week"))));
         k.addView(Ui.row(this,
-                tile(String.valueOf(w.optInt("propuestas")), "propuestas", TEXT, () -> goBusiness("propuesta")),
-                tile(String.valueOf(w.optInt("aceptadas")), "aceptadas", YELLOW, () -> goBusiness("negociando")),
-                tile(String.valueOf(w.optInt("ganados")), "clientes", Ui.OK, () -> goBusiness("cliente"))));
+                tile(String.valueOf(w.optInt("diagnostico")), "diagnósticos", TEXT, () -> goMetric("diagnostico", "week")),
+                tile(String.valueOf(w.optInt("whatsapp")), "WhatsApp", Ui.GREEN, () -> goMetric("whatsapp", "week")),
+                tile(String.valueOf(w.optInt("encontrados")), "nuevos", TEXT, () -> goMetric("encontrados", "week"))));
+        k.addView(Ui.row(this,
+                tile(String.valueOf(w.optInt("propuestas")), "propuestas", TEXT, () -> goMetric("propuestas", "week")),
+                tile(String.valueOf(w.optInt("aceptadas")), "aceptadas", YELLOW, () -> goMetric("aceptadas", "week")),
+                tile(String.valueOf(w.optInt("ganados")), "clientes", Ui.OK, () -> goMetric("ganados", "week"))));
         org.json.JSONObject money = r.optJSONObject("money");
         if (money != null) {
             k.addView(Ui.row(this,

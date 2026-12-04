@@ -52,6 +52,9 @@ public class TodayActivity extends Activity {
     private LinearLayout list;
     private TextView head;
     private JSONArray packages = new JSONArray();
+    private TextView undoBar;
+    private final Runnable hideUndo = () -> undoBar.setVisibility(View.GONE);
+    private static final int CYAN = Color.parseColor("#00D4D4");
     private View screen;
     private long loadedAt;
 
@@ -71,6 +74,18 @@ public class TodayActivity extends Activity {
         head.setPadding(0, dp(10), 0, dp(2));
         root.addView(head);
         root.addView(label("En orden: primero los más importantes. Toca el botón verde, habla con él y marca cómo te fue.", MUTED, 14));
+        TextView sent = label("📨 Ver los WhatsApp que enviaste ›", CYAN, 14);
+        sent.setPadding(0, dp(6), 0, dp(4));
+        sent.setOnClickListener(v -> startActivity(new Intent(this, MetricActivity.class).putExtra("metric", "whatsapp").putExtra("period", "today")));
+        root.addView(sent);
+        undoBar = label("", Color.BLACK, 14);
+        undoBar.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        undoBar.setBackground(Ui.round(this, YELLOW, 10, 0));
+        undoBar.setPadding(dp(14), dp(12), dp(14), dp(12));
+        undoBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ul.topMargin = dp(8);
+        root.addView(undoBar, ul);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
@@ -208,20 +223,28 @@ public class TodayActivity extends Activity {
         String wa = it.optString("wa");
         String tel = it.optString("tel");
         String mail = it.optString("mailto");
-        if (!wa.isEmpty()) {
-            Button b = button("WhatsApp", GREEN, Color.WHITE, 52);
-            b.setOnClickListener(v -> open(wa, outer, ask));
-            c.addView(b);
-        }
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        int cid = it.optInt("id");
+        if (!wa.isEmpty()) {
+            Button b = button("WhatsApp", GREEN, Color.WHITE, 40);
+            b.setOnClickListener(v -> {
+                open(wa, outer, ask);
+                if (isWa) {
+                    waSent(cid, it.optString("name"), outer);
+                } else {
+                    waLog(cid, it.optString("label"));
+                }
+            });
+            row.addView(b, weight(false));
+        }
         if (!tel.isEmpty() && !isWa) {
-            Button b = button("Llamar", LINE, TEXT, 46);
+            Button b = button("Llamar", LINE, TEXT, 40);
             b.setOnClickListener(v -> open(tel, outer, ask));
             row.addView(b, weight(row.getChildCount() > 0));
         }
         if (!mail.isEmpty() && !isWa) {
-            Button b = button("Correo", LINE, TEXT, 46);
+            Button b = button("Correo", LINE, TEXT, 40);
             b.setOnClickListener(v -> open(mail, outer, ask));
             row.addView(b, weight(row.getChildCount() > 0));
         }
@@ -244,7 +267,7 @@ public class TodayActivity extends Activity {
                 if (rp == null) {
                     continue;
                 }
-                Button chip = button(rp.optString("label"), Color.parseColor("#1C1F29"), TEXT, 40);
+                Button chip = button(rp.optString("label"), Color.parseColor("#1C1F29"), TEXT, 36);
                 chip.setTextSize(13);
                 chip.setPadding(dp(14), 0, dp(14), 0);
                 LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -256,7 +279,7 @@ public class TodayActivity extends Activity {
             c.addView(hs);
         }
         if (it.optBoolean("propose") && packages.length() > 0) {
-            Button pb = button(it.optString("proposal").isEmpty() ? "Crear propuesta" : "Nueva propuesta", Color.parseColor("#2A2410"), YELLOW, 46);
+            Button pb = button(it.optString("proposal").isEmpty() ? "Crear propuesta" : "Nueva propuesta", Color.parseColor("#2A2410"), YELLOW, 40);
             pb.setOnClickListener(v -> proposalDialog(it, outer, ask));
             c.addView(pb);
         }
@@ -295,7 +318,7 @@ public class TodayActivity extends Activity {
             String style = a.optString("style");
             int bgc = "main".equals(style) ? YELLOW : LINE;
             int fg = "main".equals(style) ? Color.BLACK : ("bad".equals(style) ? RED : TEXT);
-            Button b = button(a.optString("label"), bgc, fg, 48);
+            Button b = button(a.optString("label"), bgc, fg, 40);
             b.setTextSize(13);
             b.setMaxLines(2);
             String key = a.optString("key");
@@ -349,6 +372,29 @@ public class TodayActivity extends Activity {
         }).start();
     }
 
+    /** WhatsApp a alguien que ya estaba en la lista: queda en «WhatsApp enviados». */
+    private void waLog(int id, String why) {
+        Ui.api(this, "contact", Ui.json("op", "wa_log", "id", id, "why", why), r -> { }, e -> { });
+    }
+
+    /** Primer mensaje por WhatsApp: se marca como enviado al tocar el botón (con opción de deshacer). */
+    private void waSent(int id, String name, View card) {
+        Ui.api(this, "today_action", Ui.json("id", id, "action", "wa_enviado"), r -> {
+            removeCard(card);
+            undoBar.setText("✓ WhatsApp a " + name + " marcado como enviado.   DESHACER");
+            undoBar.setVisibility(View.VISIBLE);
+            undoBar.setOnClickListener(v -> {
+                undoBar.setVisibility(View.GONE);
+                Ui.api(this, "contact", Ui.json("op", "wa_undo", "id", id), rr -> {
+                    Ui.toast(this, "Listo: " + name + " volvió a la lista.");
+                    load();
+                }, e -> Ui.toast(this, "No se pudo deshacer: " + e));
+            });
+            main.removeCallbacks(hideUndo);
+            main.postDelayed(hideUndo, 10000);
+        }, e -> Ui.toast(this, "No se pudo marcar: " + e));
+    }
+
     private void removeCard(View card) {
         if (card.getParent() != list) {
             return;
@@ -394,7 +440,10 @@ public class TodayActivity extends Activity {
         AlertDialog.Builder d = dialog().setTitle(rp.optString("label") + " · " + it.optString("name")).setMessage(rp.optString("text"));
         String wa = rp.optString("wa");
         if (!wa.isEmpty()) {
-            d.setPositiveButton("WhatsApp", (x, y) -> open(wa, card, ask));
+            d.setPositiveButton("WhatsApp", (x, y) -> {
+                open(wa, card, ask);
+                waLog(it.optInt("id"), "respuesta " + rp.optString("label"));
+            });
         }
         if (!it.optString("email").isEmpty()) {
             d.setNeutralButton("Correo", (x, y) -> {
@@ -489,6 +538,7 @@ public class TodayActivity extends Activity {
         if (!wa.isEmpty()) {
             d.setPositiveButton("WhatsApp", (x, y) -> {
                 open(wa, card, ask);
+                waLog(it.optInt("id"), "propuesta");
                 main.postDelayed(() -> removeCard(card), 800);
             });
         }
@@ -535,17 +585,22 @@ public class TodayActivity extends Activity {
         b.setText(text);
         b.setAllCaps(false);
         b.setTextColor(fg);
-        b.setTextSize(15);
+        b.setTextSize(14);
         b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setGravity(Gravity.CENTER);
+        b.setIncludeFontPadding(false);
+        b.setStateListAnimator(null);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
         b.setMinHeight(dp(h));
         b.setMinimumHeight(dp(h));
-        b.setPadding(dp(6), dp(6), dp(6), dp(6));
+        b.setPadding(dp(8), dp(4), dp(8), dp(4));
         GradientDrawable g = new GradientDrawable();
         g.setColor(bg);
         g.setCornerRadius(dp(10));
         b.setBackground(g);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(10);
+        lp.topMargin = dp(8);
         b.setLayoutParams(lp);
         return b;
     }
