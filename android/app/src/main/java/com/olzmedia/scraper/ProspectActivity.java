@@ -123,6 +123,15 @@ public class ProspectActivity extends Activity {
             pv.setOnClickListener(v -> Ui.open(this, prop.optString("url")));
         }
         c.addView(Ui.row(this, diag, pv));
+        if (d.optInt("views") > 0 || (prop != null && prop.optInt("views") > 0)) {
+            TextView mine = Ui.label(this, "¿Esas vistas fueron tuyas? Ponerlas en cero", Ui.MUTED, 12);
+            mine.setPadding(0, Ui.dp(this, 8), 0, 0);
+            mine.setOnClickListener(v -> Proposals.dialog(this).setTitle("Poner las vistas en cero")
+                    .setMessage("Úsalo si fuiste tú quien abrió el diagnóstico o la propuesta. Desde ahora tus visitas no cuentan.")
+                    .setPositiveButton("Poner en cero", (x, y) -> load("reset_views", null))
+                    .setNegativeButton("Cancelar", null).show());
+            c.addView(mine);
+        }
         if (d.optBoolean("propose")) {
             Button np = Ui.button(this, prop == null ? "Crear propuesta" : "Nueva propuesta", Color.parseColor("#2A2410"), Ui.YELLOW);
             np.setOnClickListener(v -> Proposals.create(this, id, d.optString("name"), d.optJSONArray("packages"), () -> load("", null)));
