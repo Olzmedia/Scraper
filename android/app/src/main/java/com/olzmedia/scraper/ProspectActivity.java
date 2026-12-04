@@ -159,6 +159,45 @@ public class ProspectActivity extends Activity {
         }
         e.addView(wrap);
 
+        // Recordarme
+        LinearLayout rm = Ui.card(this, body);
+        rm.addView(Ui.title(this, "Recordarme", 15));
+        JSONObject rem = d.optJSONObject("remind");
+        if (rem != null) {
+            TextView rt = Ui.label(this, "⏰ " + rem.optString("when") + (rem.optString("note").isEmpty() ? "" : " · " + rem.optString("note")), rem.optBoolean("due") ? Ui.YELLOW : Ui.TEXT, 14);
+            rm.addView(rt);
+            Button off = Ui.button(this, "Quitar recordatorio", Ui.LINE, Ui.TEXT);
+            off.setOnClickListener(v -> load("unremind", null));
+            rm.addView(off);
+        } else {
+            rm.addView(Ui.label(this, "Te sale en «Contactar hoy» y te suena el teléfono a esa hora.", Ui.MUTED, 13));
+        }
+        EditText rnote = new EditText(this);
+        rnote.setHint("Qué hacer (opcional): llamar para cerrar");
+        rnote.setSingleLine(true);
+        rnote.setTextColor(Ui.TEXT);
+        rnote.setHintTextColor(Ui.MUTED);
+        rnote.setBackground(Ui.round(this, Ui.BG, 8, Ui.LINE));
+        rnote.setPadding(Ui.dp(this, 12), Ui.dp(this, 10), Ui.dp(this, 12), Ui.dp(this, 10));
+        LinearLayout.LayoutParams rnl = new LinearLayout.LayoutParams(-1, -2);
+        rnl.topMargin = Ui.dp(this, 8);
+        rm.addView(rnote, rnl);
+        String[][] whens = {{"1h", "En 1 hora"}, {"manana", "Mañana 9 a. m."}, {"3d", "En 3 días"}, {"7d", "En 1 semana"}};
+        LinearLayout wl = null;
+        for (int i = 0; i < whens.length; i++) {
+            if (i % 2 == 0) {
+                wl = new LinearLayout(this);
+                rm.addView(wl);
+            }
+            TextView ch = Ui.chip(this, whens[i][1], false);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            lp.topMargin = Ui.dp(this, 8);
+            lp.rightMargin = Ui.dp(this, 6);
+            String w = whens[i][0];
+            ch.setOnClickListener(v -> load("remind", Ui.json("when", w, "note", rnote.getText().toString())));
+            wl.addView(ch, lp);
+        }
+
         // Nota
         LinearLayout n = Ui.card(this, body);
         n.addView(Ui.title(this, "Notas", 15));

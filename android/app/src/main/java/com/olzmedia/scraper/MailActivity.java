@@ -101,6 +101,20 @@ public class MailActivity extends Activity {
         if (!extra.isEmpty()) {
             st.addView(Ui.label(this, extra, Ui.CYAN, 13));
         }
+        JSONArray boxes = s.optJSONArray("boxes");
+        for (int i = 0; boxes != null && i < boxes.length(); i++) {
+            JSONObject b = boxes.optJSONObject(i);
+            if (b == null) {
+                continue;
+            }
+            if (i == 0) {
+                TextView bt = Ui.label(this, "Buzones", Ui.MUTED, 12);
+                bt.setPadding(0, Ui.dp(this, 10), 0, 0);
+                st.addView(bt);
+            }
+            boolean full = b.optInt("sent") >= b.optInt("cap");
+            st.addView(Ui.label(this, b.optString("email") + "   " + b.optInt("sent") + "/" + b.optInt("cap") + (full ? " · lleno hoy" : ""), full ? Ui.MUTED : Ui.TEXT, 13));
+        }
         Button now = Ui.button(this, "Enviar ahora", Ui.YELLOW, android.graphics.Color.BLACK);
         now.setOnClickListener(v -> {
             if (busy) {
