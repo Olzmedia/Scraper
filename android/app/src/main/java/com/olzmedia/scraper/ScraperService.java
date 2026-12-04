@@ -189,6 +189,9 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             if (r.has("today")) {
                 Live.todayCount = r.optInt("today", -1);
             }
+            if (r.has("unread")) {
+                Live.unread = r.optInt("unread", 0);
+            }
             JSONArray alerts = r.optJSONArray("alerts");
             for (int i = 0; alerts != null && i < alerts.length(); i++) {
                 JSONObject a = alerts.optJSONObject(i);
@@ -462,7 +465,9 @@ public class ScraperService extends Service implements MapsScraper.Listener {
         }
         int seq = a.optInt("seq");
         int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        Intent list = new Intent(this, TodayActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Intent list = a.optBoolean("thread")
+                ? new Intent(this, ThreadActivity.class).putExtra("id", a.optInt("id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                : new Intent(this, TodayActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, ALERTS) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(a.optString("title"))
@@ -483,7 +488,7 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             Intent i = new Intent(Intent.ACTION_DIAL, android.net.Uri.parse(tel)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             b.addAction(new Notification.Action.Builder(null, "Llamar", PendingIntent.getActivity(this, seq * 10 + 2, i, flags)).build());
         }
-        b.addAction(new Notification.Action.Builder(null, "Ver lista", PendingIntent.getActivity(this, seq * 10 + 3, list, flags)).build());
+        b.addAction(new Notification.Action.Builder(null, a.optBoolean("thread") ? "Leer" : "Ver lista", PendingIntent.getActivity(this, seq * 10 + 3, list, flags)).build());
         try {
             nm.notify(1000 + (seq % 1000), b.build());
         } catch (SecurityException ignored) {

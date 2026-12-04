@@ -16,16 +16,18 @@ final class Nav {
 
     static final int HOME = 0;
     static final int CONTACT = 1;
-    static final int MAIL = 2;
-    static final int BUSINESS = 3;
+    static final int INBOX = 2;
+    static final int MAIL = 3;
+    static final int BUSINESS = 4;
 
     private static final String[][] TABS = {
             {"◉", "Inicio"},
             {"☎", "Contactar"},
-            {"✉", "Correos"},
+            {"✉", "Respuestas"},
+            {"➤", "Envíos"},
             {"☰", "Negocios"},
     };
-    private static final Class<?>[] SCREENS = {MainActivity.class, TodayActivity.class, MailActivity.class, ProspectsActivity.class};
+    private static final Class<?>[] SCREENS = {MainActivity.class, TodayActivity.class, InboxActivity.class, MailActivity.class, ProspectsActivity.class};
 
     /** Pone el contenido arriba y la barra abajo. Devuelve la barra para poder actualizar el número de «Contactar». */
     static LinearLayout wrap(Activity a, View content, int current) {
@@ -56,11 +58,13 @@ final class Nav {
             item.addView(icon);
             TextView name = new TextView(a);
             name.setText(TABS[i][1]);
-            name.setTextSize(11);
+            name.setTextSize(10);
             name.setTextColor(color);
             name.setGravity(Gravity.CENTER);
             name.setTypeface(Typeface.DEFAULT, on ? Typeface.BOLD : Typeface.NORMAL);
             name.setTag("name" + i);
+            name.setTag(R.id.nav_on, on);
+            name.setSingleLine(true);
             item.addView(name);
             if (!on) {
                 item.setOnClickListener(v -> go(a, tab));
@@ -83,6 +87,12 @@ final class Nav {
         if (name != null) {
             int n = Live.todayCount;
             name.setText(n > 0 ? "Contactar (" + n + ")" : "Contactar");
+        }
+        TextView inbox = bar.findViewWithTag("name" + INBOX);
+        if (inbox != null) {
+            int u = Live.unread;
+            inbox.setText(u > 0 ? "Respuestas (" + u + ")" : "Respuestas");
+            inbox.setTextColor(u > 0 && !Boolean.TRUE.equals(inbox.getTag(R.id.nav_on)) ? Ui.OK : (Boolean.TRUE.equals(inbox.getTag(R.id.nav_on)) ? Ui.YELLOW : Ui.MUTED));
         }
     }
 

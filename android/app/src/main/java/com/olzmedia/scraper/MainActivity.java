@@ -351,6 +351,14 @@ public class MainActivity extends Activity {
     private void renderSummary(org.json.JSONObject r) {
         summaryBox.removeAllViews();
         Live.todayCount = r.optInt("contact", Live.todayCount);
+        Live.unread = r.optInt("unread", Live.unread);
+        if (Live.unread > 0) {
+            LinearLayout un = Ui.card(this, summaryBox);
+            TextView ut = Ui.title(this, "✉ " + Live.unread + (Live.unread == 1 ? " respuesta sin leer" : " respuestas sin leer") + "  ›", 16);
+            ut.setTextColor(Ui.OK);
+            un.addView(ut);
+            un.setOnClickListener(x -> Nav.go(this, Nav.INBOX));
+        }
         org.json.JSONObject d = r.optJSONObject("today");
         org.json.JSONObject w = r.optJSONObject("week");
         org.json.JSONObject s = r.optJSONObject("send");

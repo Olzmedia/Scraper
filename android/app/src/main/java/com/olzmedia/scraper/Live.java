@@ -22,6 +22,8 @@ final class Live {
     static volatile boolean unblocked = false;
     /** Contactos para hoy según WordPress (-1 = aún no se sabe). */
     static volatile int todayCount = -1;
+    /** Conversaciones con respuestas sin leer. */
+    static volatile int unread = 0;
 
     private static final ArrayDeque<String> LOG = new ArrayDeque<>();
     private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm:ss", Locale.US);

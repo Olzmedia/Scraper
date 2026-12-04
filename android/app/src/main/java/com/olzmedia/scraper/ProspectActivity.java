@@ -93,6 +93,13 @@ public class ProspectActivity extends Activity {
             body.addView(Ui.label(this, contact, Ui.CYAN, 14));
         }
 
+        // Conversación
+        if (d.optInt("thread") > 0 || !d.optString("email").isEmpty()) {
+            Button th = Ui.button(this, d.optInt("thread") > 0 ? "✉ Ver conversación (" + d.optInt("thread") + (d.optInt("thread") == 1 ? " respuesta)" : " respuestas)") : "✉ Ver correos y escribirle", Ui.CARD2, Ui.OK);
+            th.setOnClickListener(v -> startActivity(new android.content.Intent(this, ThreadActivity.class).putExtra("id", id)));
+            body.addView(th);
+        }
+
         // Contactar
         LinearLayout c = Ui.card(this, body);
         Button wa = d.optString("wa").isEmpty() ? null : Ui.button(this, "WhatsApp", Ui.GREEN, Color.WHITE);

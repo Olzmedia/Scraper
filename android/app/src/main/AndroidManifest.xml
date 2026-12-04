@@ -49,6 +49,15 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".InboxActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ThreadActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".MetricActivity"
             android:exported="false" />
 
