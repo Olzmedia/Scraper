@@ -181,6 +181,9 @@ public class ScraperService extends Service implements MapsScraper.Listener {
                 jobKind = "";
                 jobProgress = 0;
             }
+            if (r.has("today")) {
+                Live.todayCount = r.optInt("today", -1);
+            }
             pollSeconds = Math.max(10, Math.min(120, r.optInt("poll", 20)));
             String stop = r.optString("stop", "");
             if (!stop.isEmpty() && !"null".equals(stop) && stop.equals(jobId)) {

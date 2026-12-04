@@ -53,6 +53,10 @@ public class MainActivity extends Activity {
     private CheckBox showBrowser;
     private FrameLayout browserBox;
     private LinearLayout captchaCard;
+    private Button todayBtn;
+    private TextView todaySub;
+    private LinearLayout settingsBox;
+    private TextView settingsToggle;
     private FrameLayout captchaBox;
     private boolean dimmed;
 
@@ -100,16 +104,32 @@ public class MainActivity extends Activity {
         brand.addView(word);
         root.addView(brand);
 
-        TextView eyebrow = label("// scraper de negocios", CYAN, 12);
-        eyebrow.setPadding(0, dp(18), 0, 0);
-        root.addView(eyebrow);
-        TextView title = label("OLZ Scraper", TEXT, 26);
-        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        root.addView(title);
-        root.addView(label("Busca negocios en Google Maps y los manda a OLZ Prospectos. Las campañas se crean en WordPress.", MUTED, 14));
+        // 1. Contactar hoy: lo más importante, arriba y grande
+        LinearLayout td = card(root);
+        TextView tt = label("Contactar hoy", TEXT, 22);
+        tt.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        td.addView(tt);
+        todaySub = label("Quién te respondió, a quién llamar y a quién escribir por WhatsApp, en orden.", MUTED, 14);
+        td.addView(todaySub);
+        todayBtn = button("Ver la lista", true);
+        todayBtn.setTextSize(18);
+        LinearLayout.LayoutParams tbl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62));
+        tbl.topMargin = dp(12);
+        todayBtn.setLayoutParams(tbl);
+        todayBtn.setOnClickListener(v -> {
+            if (Prefs.key(this).isEmpty()) {
+                toast("Primero conecta tu web en «Configuración».");
+                showSettings(true);
+                return;
+            }
+            startActivity(new Intent(this, TodayActivity.class));
+        });
+        td.addView(todayBtn);
 
-        // Estado
+        // 2. Estado de la búsqueda
         LinearLayout st = card(root);
+        TextView sh = label("Búsqueda de negocios", MUTED, 13);
+        st.addView(sh);
         status = label("", TEXT, 18);
         status.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         st.addView(status);
@@ -118,27 +138,9 @@ public class MainActivity extends Activity {
         counts = label("", CYAN, 13);
         counts.setPadding(0, dp(6), 0, 0);
         st.addView(counts);
-        toggle = button("", true);
+        toggle = button("", false);
         toggle.setOnClickListener(v -> onToggle());
         st.addView(toggle);
-
-        // WhatsApp de hoy
-        LinearLayout wa = card(root);
-        TextView wt = label("WhatsApp de hoy", TEXT, 17);
-        wt.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        wa.addView(wt);
-        wa.addView(label("Negocios sin correo, con el mensaje y su diagnóstico listos. Tú los envías desde tu WhatsApp.", MUTED, 14));
-        Button waBtn = button("Abrir la lista", false);
-        waBtn.setBackground(roundBg(Color.parseColor("#25D366")));
-        waBtn.setTextColor(Color.WHITE);
-        waBtn.setOnClickListener(v -> {
-            if (Prefs.key(this).isEmpty()) {
-                toast("Primero guarda la dirección y la clave.");
-                return;
-            }
-            startActivity(new Intent(this, WhatsAppActivity.class));
-        });
-        wa.addView(waBtn);
 
         // Verificación de Google (captcha) que el usuario puede resolver
         captchaCard = card(root);
@@ -172,8 +174,17 @@ public class MainActivity extends Activity {
         captchaCard.addView(solved);
         captchaCard.setVisibility(View.GONE);
 
-        // Conexión
-        LinearLayout cn = card(root);
+        // 3. Configuración (plegada cuando ya está conectado)
+        settingsToggle = label("", MUTED, 15);
+        settingsToggle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        settingsToggle.setPadding(dp(4), dp(22), 0, dp(6));
+        settingsToggle.setOnClickListener(v -> showSettings(settingsBox.getVisibility() != View.VISIBLE));
+        root.addView(settingsToggle);
+        settingsBox = new LinearLayout(this);
+        settingsBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(settingsBox);
+
+        LinearLayout cn = card(settingsBox);
         cn.addView(label("Dirección de tu web", TEXT, 14));
         site = input("https://olzmedia.com", InputType.TYPE_TEXT_VARIATION_URI);
         site.setText(Prefs.site(this));
@@ -187,7 +198,7 @@ public class MainActivity extends Activity {
         cn.addView(save);
 
         // Para que no se duerma
-        LinearLayout op = card(root);
+        LinearLayout op = card(settingsBox);
         op.addView(label("Para que siga con la pantalla apagada", TEXT, 15));
         battery = button("Quitar el ahorro de batería", false);
         battery.setOnClickListener(v -> askBattery());
@@ -210,12 +221,13 @@ public class MainActivity extends Activity {
         op.addView(browserBox, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(360)));
 
         // Actividad
-        LinearLayout lg = card(root);
+        LinearLayout lg = card(settingsBox);
         lg.addView(label("Actividad", TEXT, 15));
         log = label("", MUTED, 12);
         log.setTypeface(Typeface.MONOSPACE);
         lg.addView(log);
 
+        showSettings(Prefs.key(this).isEmpty());
         setContentView(scroll);
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -255,11 +267,17 @@ public class MainActivity extends Activity {
         site.setText(s);
         Prefs.save(this, s, k);
         Prefs.setEnabled(this, true);
+        showSettings(false);
         if (ScraperService.instance != null) {
             stopService(new Intent(this, ScraperService.class));
         }
         h.postDelayed(() -> ScraperService.start(this), 400);
         toast("Guardado. Conectando…");
+    }
+
+    private void showSettings(boolean open) {
+        settingsBox.setVisibility(open ? View.VISIBLE : View.GONE);
+        settingsToggle.setText((open ? "▾ " : "▸ ") + "Configuración y actividad");
     }
 
     private void onToggle() {
@@ -281,10 +299,18 @@ public class MainActivity extends Activity {
         boolean on = ScraperService.instance != null;
         status.setText(on ? (Live.connected ? "● " + Live.status : "○ " + Live.status) : "Detenido");
         status.setTextColor(on && Live.connected ? (Live.working ? YELLOW : CYAN) : MUTED);
-        detail.setText(on ? Live.detail : "Toca «Activar» para que el teléfono empiece a trabajar.");
+        detail.setText(on ? Live.detail : (Prefs.key(this).isEmpty() ? "Primero conecta tu web abajo, en «Configuración»." : "Toca «Activar» para que el teléfono busque negocios nuevos."));
         int pend = Queue.get(this).pending();
-        counts.setText("Esta tanda: " + Live.foundJob + " nuevos · por enviar: " + pend + " · vistos en total: " + Queue.get(this).total());
-        toggle.setText(on ? "Detener" : "Activar");
+        counts.setText(on ? "Esta tanda: " + Live.foundJob + " nuevos" + (pend > 0 ? " · por enviar: " + pend : "") : "");
+        counts.setVisibility(on ? View.VISIBLE : View.GONE);
+        toggle.setText(on ? "Detener búsqueda" : "Activar búsqueda");
+        int tc = Live.todayCount;
+        todayBtn.setText(tc > 0 ? "Contactar ahora (" + tc + ")" : (tc == 0 ? "Ver la lista" : "Abrir la lista"));
+        if (tc == 0) {
+            todaySub.setText("Todo al día por ahora. Lo nuevo aparece aquí solo.");
+        } else if (tc > 0) {
+            todaySub.setText(tc == 1 ? "1 negocio te espera. Toca el botón y sigue el orden." : tc + " negocios te esperan. Toca el botón y sigue el orden.");
+        }
         log.setText(Live.logText());
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         boolean ignoring = Build.VERSION.SDK_INT < 23 || pm.isIgnoringBatteryOptimizations(getPackageName());

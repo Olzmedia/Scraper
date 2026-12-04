@@ -32,9 +32,9 @@
         </activity>
 
         <activity
-            android:name=".WhatsAppActivity"
+            android:name=".TodayActivity"
             android:exported="false"
-            android:label="WhatsApp de hoy"
+            android:label="Contactar hoy"
             android:parentActivityName=".MainActivity" />
 
         <service
