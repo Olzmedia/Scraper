@@ -31,6 +31,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".WhatsAppActivity"
+            android:exported="false"
+            android:label="WhatsApp de hoy"
+            android:parentActivityName=".MainActivity" />
+
         <service
             android:name=".ScraperService"
             android:exported="false"

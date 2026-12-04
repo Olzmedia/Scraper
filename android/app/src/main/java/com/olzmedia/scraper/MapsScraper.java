@@ -56,6 +56,8 @@ final class MapsScraper {
     private final String listJs;
     private final String placeJs;
     private final String searchJs;
+    private final String bingJs;
+    private boolean bing = true;
     private boolean enrichMode;
     private String lastUrl = "https://www.google.com/";
     final WebView web;
@@ -87,6 +89,7 @@ final class MapsScraper {
         listJs = asset("olz_list.js");
         placeJs = asset("olz_place.js");
         searchJs = asset("olz_search.js");
+        bingJs = asset("olz_bing.js");
         web = new WebView(this.ctx);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -188,6 +191,7 @@ final class MapsScraper {
     void startEnrich(JSONObject params, Listener l) throws JSONException {
         this.listener = l;
         this.items = params.getJSONArray("items");
+        this.bing = !"google".equals(params.optString("engine", "bing"));
         this.itemIndex = 0;
         this.foundJob = 0;
         this.running = true;
@@ -216,15 +220,17 @@ final class MapsScraper {
         }
         String url;
         try {
-            url = "https://www.google.com/search?q=" + URLEncoder.encode(it.optString("q"), "UTF-8")
-                    + "&hl=es&gl=" + URLEncoder.encode(it.optString("gl", "co"), "UTF-8") + "&num=10&pws=0";
+            String gl = it.optString("gl", "co");
+            url = bing
+                    ? "https://www.bing.com/search?q=" + URLEncoder.encode(it.optString("q"), "UTF-8") + "&setlang=es&cc=" + URLEncoder.encode(gl.toUpperCase(java.util.Locale.ROOT), "UTF-8") + "&count=10"
+                    : "https://www.google.com/search?q=" + URLEncoder.encode(it.optString("q"), "UTF-8") + "&hl=es&gl=" + URLEncoder.encode(gl, "UTF-8") + "&num=10&pws=0";
         } catch (IOException e) {
             itemIndex++;
             nextSearch();
             return;
         }
         Live.detail = "Buscando correo " + (itemIndex + 1) + " de " + items.length() + ": " + it.optString("q");
-        Live.log("Google: " + it.optString("q"));
+        Live.log((bing ? "Bing: " : "Google: ") + it.optString("q"));
         polls = 0;
         final int t = ++token;
         lastUrl = url;
@@ -237,13 +243,13 @@ final class MapsScraper {
             return;
         }
         polls++;
-        web.evaluateJavascript(searchJs, value -> {
+        web.evaluateJavascript(bing ? bingJs : searchJs, value -> {
             if (t != token || !running) {
                 return;
             }
             JSONObject r = parse(value);
             if (r != null && r.optBoolean("blocked")) {
-                finish("blocked", "Google pidió verificación (captcha)");
+                finish("blocked", (bing ? "Bing" : "Google") + " pidió verificación (captcha)");
                 return;
             }
             if (r != null && r.optBoolean("consent")) {
@@ -267,7 +273,7 @@ final class MapsScraper {
             itemIndex++;
             listener.onProgress(itemIndex, "Correo buscado " + itemIndex + " de " + items.length());
             // Más pausa que en Maps: Google Search es más estricto.
-            h.postDelayed(this::nextSearch, 15000 + rnd.nextInt(15000));
+            h.postDelayed(this::nextSearch, bing ? 6000 + rnd.nextInt(6000) : 15000 + rnd.nextInt(15000));
         });
     }
 

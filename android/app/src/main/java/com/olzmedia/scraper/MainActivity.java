@@ -122,6 +122,24 @@ public class MainActivity extends Activity {
         toggle.setOnClickListener(v -> onToggle());
         st.addView(toggle);
 
+        // WhatsApp de hoy
+        LinearLayout wa = card(root);
+        TextView wt = label("WhatsApp de hoy", TEXT, 17);
+        wt.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        wa.addView(wt);
+        wa.addView(label("Negocios sin correo, con el mensaje y su diagnóstico listos. Tú los envías desde tu WhatsApp.", MUTED, 14));
+        Button waBtn = button("Abrir la lista", false);
+        waBtn.setBackground(roundBg(Color.parseColor("#25D366")));
+        waBtn.setTextColor(Color.WHITE);
+        waBtn.setOnClickListener(v -> {
+            if (Prefs.key(this).isEmpty()) {
+                toast("Primero guarda la dirección y la clave.");
+                return;
+            }
+            startActivity(new Intent(this, WhatsAppActivity.class));
+        });
+        wa.addView(waBtn);
+
         // Verificación de Google (captcha) que el usuario puede resolver
         captchaCard = card(root);
         TextView ct = label("Google pide verificación", YELLOW, 17);
@@ -387,6 +405,13 @@ public class MainActivity extends Activity {
         lp.topMargin = dp(10);
         b.setLayoutParams(lp);
         return b;
+    }
+
+    private GradientDrawable roundBg(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(8));
+        return g;
     }
 
     private EditText input(String hint, int variation) {
