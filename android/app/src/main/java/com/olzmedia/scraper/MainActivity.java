@@ -57,6 +57,9 @@ public class MainActivity extends Activity {
     private TextView todaySub;
     private LinearLayout settingsBox;
     private TextView settingsToggle;
+    private LinearLayout summaryBox;
+    private View screen;
+    private long summaryAt;
     private FrameLayout captchaBox;
     private boolean dimmed;
 
@@ -122,9 +125,14 @@ public class MainActivity extends Activity {
                 showSettings(true);
                 return;
             }
-            startActivity(new Intent(this, TodayActivity.class));
+            Nav.go(this, Nav.CONTACT);
         });
         td.addView(todayBtn);
+
+        // Resumen con tus números (se toca para ir a cada pantalla)
+        summaryBox = new LinearLayout(this);
+        summaryBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(summaryBox);
 
         // 2. Estado de la búsqueda
         LinearLayout st = card(root);
@@ -228,7 +236,8 @@ public class MainActivity extends Activity {
         lg.addView(log);
 
         showSettings(Prefs.key(this).isEmpty());
-        setContentView(scroll);
+        screen = Nav.wrap(this, scroll, Nav.HOME);
+        setContentView(screen);
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
@@ -242,6 +251,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         h.post(tick);
+        summaryAt = 0;
         attachBrowser();
         applyScreen();
     }
@@ -302,7 +312,122 @@ public class MainActivity extends Activity {
         h.postDelayed(this::attachBrowser, 600);
     }
 
+    private void loadSummary() {
+        if (Prefs.key(this).isEmpty() || System.currentTimeMillis() - summaryAt < 60000) {
+            return;
+        }
+        summaryAt = System.currentTimeMillis();
+        Ui.api(this, "summary", null, this::renderSummary, e -> summaryAt = System.currentTimeMillis() - 45000);
+    }
+
+    private LinearLayout tile(String value, String name, int color, Runnable go) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(12), dp(10), dp(12), dp(10));
+        t.setBackground(Ui.round(this, Ui.CARD2, 10, 0));
+        TextView v = Ui.title(this, value, 22);
+        v.setTextColor(color);
+        v.setPadding(0, 0, 0, 0);
+        t.addView(v);
+        TextView n = Ui.label(this, name + (go != null ? " ›" : ""), MUTED, 12);
+        n.setPadding(0, 0, 0, 0);
+        t.addView(n);
+        if (go != null) {
+            t.setOnClickListener(x -> go.run());
+        }
+        return t;
+    }
+
+    private void goBusiness(String filter) {
+        Intent i = new Intent(this, ProspectsActivity.class).putExtra("filter", filter);
+        i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        startActivity(i);
+    }
+
+    private void renderSummary(org.json.JSONObject r) {
+        summaryBox.removeAllViews();
+        Live.todayCount = r.optInt("contact", Live.todayCount);
+        org.json.JSONObject d = r.optJSONObject("today");
+        org.json.JSONObject w = r.optJSONObject("week");
+        org.json.JSONObject s = r.optJSONObject("send");
+        if (d == null || w == null || s == null) {
+            return;
+        }
+        LinearLayout c = Ui.card(this, summaryBox);
+        TextView h1 = Ui.title(this, "Hoy", 17);
+        c.addView(h1);
+        c.addView(Ui.row(this,
+                tile(s.optInt("sent") + "/" + s.optInt("limit"), "correos enviados", s.optBoolean("paused") ? Ui.RED : YELLOW, () -> Nav.go(this, Nav.MAIL)),
+                tile(String.valueOf(d.optInt("abiertos")), "los abrieron", CYAN, () -> Nav.go(this, Nav.MAIL))));
+        c.addView(Ui.row(this,
+                tile(String.valueOf(d.optInt("diagnostico")), "vieron su diagnóstico", TEXT, null),
+                tile(String.valueOf(d.optInt("respondieron")), "respondieron", Ui.OK, () -> Nav.go(this, Nav.CONTACT))));
+        c.addView(Ui.row(this,
+                tile(String.valueOf(d.optInt("encontrados")), "negocios nuevos", TEXT, null),
+                tile(String.valueOf(d.optInt("whatsapp")), "WhatsApp enviados", Ui.GREEN, null)));
+        TextView sendTxt = Ui.label(this, s.optString("text"), s.optBoolean("paused") ? Ui.RED : MUTED, 13);
+        sendTxt.setPadding(0, dp(10), 0, 0);
+        c.addView(sendTxt);
+
+        LinearLayout k = Ui.card(this, summaryBox);
+        k.addView(Ui.title(this, "Últimos 7 días", 17));
+        k.addView(Ui.row(this,
+                tile(String.valueOf(w.optInt("enviados")), "correos", YELLOW, () -> Nav.go(this, Nav.MAIL)),
+                tile(String.valueOf(w.optInt("abiertos")), "abiertos", CYAN, null),
+                tile(String.valueOf(w.optInt("respondieron")), "respuestas", Ui.OK, () -> goBusiness("respondio"))));
+        k.addView(Ui.row(this,
+                tile(String.valueOf(w.optInt("propuestas")), "propuestas", TEXT, () -> goBusiness("propuesta")),
+                tile(String.valueOf(w.optInt("aceptadas")), "aceptadas", YELLOW, () -> goBusiness("negociando")),
+                tile(String.valueOf(w.optInt("ganados")), "clientes", Ui.OK, () -> goBusiness("cliente"))));
+        org.json.JSONObject money = r.optJSONObject("money");
+        if (money != null) {
+            k.addView(Ui.row(this,
+                    tile(money.optString("pipeline"), "en juego (propuestas)", YELLOW, () -> goBusiness("propuesta")),
+                    tile(money.optString("won30"), "ganado en 30 días", Ui.OK, () -> goBusiness("cliente"))));
+        }
+
+        org.json.JSONArray best = r.optJSONArray("best");
+        if (best != null && best.length() > 0) {
+            LinearLayout b = Ui.card(this, summaryBox);
+            b.addView(Ui.title(this, "Lo que más responde", 17));
+            b.addView(Ui.label(this, "Últimos 60 días. Busca más de esto.", MUTED, 12));
+            for (int i = 0; i < best.length(); i++) {
+                org.json.JSONObject x = best.optJSONObject(i);
+                if (x != null) {
+                    b.addView(Ui.label(this, (i + 1) + ". " + x.optString("label") + " — " + x.optInt("rate") + " % (" + x.optInt("replies") + " de " + x.optInt("sent") + ")", TEXT, 14));
+                }
+            }
+        }
+
+        org.json.JSONArray camps = r.optJSONArray("campaigns");
+        if (camps != null && camps.length() > 0) {
+            LinearLayout cp = Ui.card(this, summaryBox);
+            cp.addView(Ui.title(this, "Campañas activas", 17));
+            for (int i = 0; i < camps.length(); i++) {
+                org.json.JSONObject x = camps.optJSONObject(i);
+                if (x == null) {
+                    continue;
+                }
+                int total = Math.max(1, x.optInt("total"));
+                int pct = Math.min(100, Math.round(100f * x.optInt("done") / total));
+                TextView nm = Ui.label(this, x.optString("name"), TEXT, 14);
+                nm.setPadding(0, dp(8), 0, 0);
+                cp.addView(nm);
+                android.widget.ProgressBar pb = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+                pb.setMax(100);
+                pb.setProgress(pct);
+                if (android.os.Build.VERSION.SDK_INT >= 21) {
+                    pb.setProgressTintList(android.content.res.ColorStateList.valueOf(YELLOW));
+                }
+                cp.addView(pb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)));
+                cp.addView(Ui.label(this, pct + " % · " + x.optInt("found") + " encontrados", MUTED, 12));
+            }
+        }
+    }
+
     private void refresh() {
+        Nav.update(screen);
+        loadSummary();
         boolean on = ScraperService.instance != null;
         status.setText(on ? (Live.connected ? "● " + Live.status : "○ " + Live.status) : "Detenido");
         status.setTextColor(on && Live.connected ? (Live.working ? YELLOW : CYAN) : MUTED);

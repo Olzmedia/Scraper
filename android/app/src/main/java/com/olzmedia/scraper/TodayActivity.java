@@ -52,6 +52,8 @@ public class TodayActivity extends Activity {
     private LinearLayout list;
     private TextView head;
     private JSONArray packages = new JSONArray();
+    private View screen;
+    private long loadedAt;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -64,9 +66,6 @@ public class TodayActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(20), dp(16), dp(28));
         scroll.addView(root);
-        TextView back = label("‹ Volver", MUTED, 14);
-        back.setOnClickListener(v -> finish());
-        root.addView(back);
         head = label("Cargando…", TEXT, 26);
         head.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         head.setPadding(0, dp(10), 0, dp(2));
@@ -75,11 +74,22 @@ public class TodayActivity extends Activity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
-        setContentView(scroll);
-        load();
+        screen = Nav.wrap(this, scroll, Nav.CONTACT);
+        setContentView(screen);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Nav.update(screen);
+        // Al volver de WhatsApp no se recarga (para que marques el resultado); sí si pasó un rato.
+        if (System.currentTimeMillis() - loadedAt > 120000) {
+            load();
+        }
     }
 
     private void load() {
+        loadedAt = System.currentTimeMillis();
         new Thread(() -> {
             try {
                 JSONObject r = Api.post(this, "today", new JSONObject(), 30000);
@@ -133,6 +143,7 @@ public class TodayActivity extends Activity {
     private void updateHead(int n) {
         head.setText(n == 0 ? "Hoy: nada pendiente" : n + (n == 1 ? " contacto para hoy" : " contactos para hoy"));
         Live.todayCount = n;
+        Nav.update(screen);
     }
 
     private View card(JSONObject it) {
@@ -167,8 +178,10 @@ public class TodayActivity extends Activity {
         TextView kind = label(it.optString("label").toUpperCase(), color, 11);
         kind.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         c.addView(kind);
-        TextView name = label(it.optString("name"), TEXT, 19);
+        TextView name = label(it.optString("name") + "  ›", TEXT, 19);
         name.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        int pid = it.optInt("id");
+        name.setOnClickListener(v -> Ui.openProspect(this, pid));
         c.addView(name);
         String place = it.optString("place");
         String phone = it.optString("phone");
