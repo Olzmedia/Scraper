@@ -281,16 +281,23 @@ public class MainActivity extends Activity {
     }
 
     private void onToggle() {
-        if (ScraperService.instance != null) {
-            Prefs.setEnabled(this, false);
-            stopService(new Intent(this, ScraperService.class));
-        } else {
+        if (ScraperService.instance == null) {
             if (Prefs.key(this).isEmpty()) {
-                toast("Primero guarda la dirección y la clave.");
+                toast("Primero conecta tu web en «Configuración».");
+                showSettings(true);
                 return;
             }
             Prefs.setEnabled(this, true);
+            Prefs.setSearchOn(this, true);
             ScraperService.start(this);
+        } else {
+            boolean on = !Prefs.searchOn(this);
+            Prefs.setSearchOn(this, on);
+            toast(on ? "Búsqueda reanudada." : "Búsqueda en pausa. Los avisos de clientes siguen llegando.");
+            if (!on) {
+                Live.status = "Búsqueda en pausa";
+                Live.detail = "Los avisos de clientes siguen activos.";
+            }
         }
         h.postDelayed(this::attachBrowser, 600);
     }
@@ -299,11 +306,11 @@ public class MainActivity extends Activity {
         boolean on = ScraperService.instance != null;
         status.setText(on ? (Live.connected ? "● " + Live.status : "○ " + Live.status) : "Detenido");
         status.setTextColor(on && Live.connected ? (Live.working ? YELLOW : CYAN) : MUTED);
-        detail.setText(on ? Live.detail : (Prefs.key(this).isEmpty() ? "Primero conecta tu web abajo, en «Configuración»." : "Toca «Activar» para que el teléfono busque negocios nuevos."));
+        detail.setText(on ? Live.detail : (Prefs.key(this).isEmpty() ? "Primero conecta tu web abajo, en «Configuración»." : "Toca «Activar»: el teléfono busca negocios nuevos y te avisa cuando un cliente responde."));
         int pend = Queue.get(this).pending();
         counts.setText(on ? "Esta tanda: " + Live.foundJob + " nuevos" + (pend > 0 ? " · por enviar: " + pend : "") : "");
         counts.setVisibility(on ? View.VISIBLE : View.GONE);
-        toggle.setText(on ? "Detener búsqueda" : "Activar búsqueda");
+        toggle.setText(!on ? "Activar" : (Prefs.searchOn(this) ? "Pausar búsqueda" : "Reanudar búsqueda"));
         int tc = Live.todayCount;
         todayBtn.setText(tc > 0 ? "Contactar ahora (" + tc + ")" : (tc == 0 ? "Ver la lista" : "Abrir la lista"));
         if (tc == 0) {

@@ -151,7 +151,12 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             JSONObject body = new JSONObject();
             boolean working = scraper != null && scraper.isRunning();
             boolean hasResult = !pendingResult.isEmpty() && enrichResults.isEmpty();
-            body.put("ready", !working && !hasResult && jobId.isEmpty());
+            boolean searchOn = Prefs.searchOn(this);
+            if (!searchOn && working) {
+                main.post(() -> scraper.stop());
+            }
+            body.put("ready", searchOn && !working && !hasResult && jobId.isEmpty());
+            body.put("alert_seq", Prefs.alertSeq(this));
             if (!jobId.isEmpty()) {
                 body.put("id", jobId);
                 body.put("progress", jobProgress);
@@ -184,6 +189,16 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             if (r.has("today")) {
                 Live.todayCount = r.optInt("today", -1);
             }
+            JSONArray alerts = r.optJSONArray("alerts");
+            for (int i = 0; alerts != null && i < alerts.length(); i++) {
+                JSONObject a = alerts.optJSONObject(i);
+                if (a != null) {
+                    showAlert(a);
+                }
+            }
+            if (r.has("alert_seq")) {
+                Prefs.setAlertSeq(this, Math.max(0, r.optInt("alert_seq", 0)));
+            }
             pollSeconds = Math.max(10, Math.min(120, r.optInt("poll", 20)));
             String stop = r.optString("stop", "");
             if (!stop.isEmpty() && !"null".equals(stop) && stop.equals(jobId)) {
@@ -193,6 +208,11 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             JSONObject cmd = r.optJSONObject("command");
             if (cmd != null) {
                 handleCommand(cmd);
+            } else if (!working && jobId.isEmpty() && !Prefs.searchOn(this)) {
+                Live.status = "Búsqueda en pausa";
+                Live.detail = "Los avisos de clientes siguen activos.";
+                Live.working = false;
+                updateNotification("Búsqueda en pausa · avisos activos");
             } else if (!working && jobId.isEmpty()) {
                 Live.status = "En espera";
                 Live.detail = "Sin búsquedas pendientes. Crea una campaña con la fuente «Teléfono Android».";
@@ -424,6 +444,52 @@ public class ScraperService extends Service implements MapsScraper.Listener {
                 .setContentIntent(open)
                 .addAction(new Notification.Action.Builder(null, "Detener", stop).build());
         return b.build();
+    }
+
+    private static final String ALERTS = "olz_alerts";
+
+    /** Aviso de un cliente (respondió, vio la propuesta…) con botones para contactarlo ya. */
+    private void showAlert(JSONObject a) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(ALERTS) == null) {
+            NotificationChannel ch = new NotificationChannel(ALERTS, "Avisos de clientes", NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("Cuando alguien responde, escribe o abre tu propuesta");
+            ch.enableVibration(true);
+            nm.createNotificationChannel(ch);
+        }
+        int seq = a.optInt("seq");
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        Intent list = new Intent(this, TodayActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, ALERTS) : new Notification.Builder(this);
+        b.setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle(a.optString("title"))
+                .setContentText(a.optString("text"))
+                .setStyle(new Notification.BigTextStyle().bigText(a.optString("text")))
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(this, seq * 10, list, flags));
+        if (Build.VERSION.SDK_INT < 26) {
+            b.setPriority(Notification.PRIORITY_HIGH).setDefaults(Notification.DEFAULT_ALL);
+        }
+        String wa = a.optString("wa");
+        String tel = a.optString("tel");
+        if (!wa.isEmpty()) {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(wa)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            b.addAction(new Notification.Action.Builder(null, "WhatsApp", PendingIntent.getActivity(this, seq * 10 + 1, i, flags)).build());
+        }
+        if (!tel.isEmpty()) {
+            Intent i = new Intent(Intent.ACTION_DIAL, android.net.Uri.parse(tel)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            b.addAction(new Notification.Action.Builder(null, "Llamar", PendingIntent.getActivity(this, seq * 10 + 2, i, flags)).build());
+        }
+        b.addAction(new Notification.Action.Builder(null, "Ver lista", PendingIntent.getActivity(this, seq * 10 + 3, list, flags)).build());
+        try {
+            nm.notify(1000 + (seq % 1000), b.build());
+        } catch (SecurityException ignored) {
+            // Sin permiso de notificaciones: queda en la lista «Contactar hoy».
+        }
+        Live.log("Aviso: " + a.optString("title"));
     }
 
     private void startInForeground(String text) {

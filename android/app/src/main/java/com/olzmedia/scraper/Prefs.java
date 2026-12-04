@@ -18,6 +18,12 @@ final class Prefs {
     static boolean showBrowser(Context c) { return get(c).getBoolean("show_browser", true); }
     /** 0 = /wp-json/..., 1 = ?rest_route=... (webs sin enlaces permanentes). */
     static int restMode(Context c) { return get(c).getInt("rest_mode", 0); }
+    /** Último aviso recibido de WordPress (-1 = nunca: no se piden los viejos). */
+    static int alertSeq(Context c) { return get(c).getInt("alert_seq", -1); }
+    static void setAlertSeq(Context c, int seq) { get(c).edit().putInt("alert_seq", seq).apply(); }
+    /** Buscar negocios (si está en pausa, la app sigue conectada solo para los avisos). */
+    static boolean searchOn(Context c) { return get(c).getBoolean("search_on", true); }
+    static void setSearchOn(Context c, boolean on) { get(c).edit().putBoolean("search_on", on).apply(); }
 
     static void save(Context c, String site, String key) {
         get(c).edit().putString("site", site).putString("key", key).putInt("rest_mode", 0).apply();

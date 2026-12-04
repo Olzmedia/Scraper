@@ -1,6 +1,16 @@
 package com.olzmedia.scraper;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.text.InputType;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.Spinner;
+import java.text.NumberFormat;
+import java.util.Locale;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -41,6 +51,7 @@ public class TodayActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private LinearLayout list;
     private TextView head;
+    private JSONArray packages = new JSONArray();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -91,6 +102,8 @@ public class TodayActivity extends Activity {
 
     private void render(JSONObject r) {
         list.removeAllViews();
+        JSONArray pk = r.optJSONArray("packages");
+        packages = pk == null ? new JSONArray() : pk;
         JSONArray items = r.optJSONArray("items");
         int n = items == null ? 0 : items.length();
         updateHead(n);
@@ -202,6 +215,45 @@ public class TodayActivity extends Activity {
         if (row.getChildCount() > 0) {
             c.addView(row);
         }
+        // Respuestas rápidas: un toque y sale por WhatsApp o por correo
+        JSONArray replies = it.optJSONArray("replies");
+        if (replies != null && replies.length() > 0) {
+            TextView rq = label("Responder rápido", MUTED, 13);
+            rq.setPadding(0, dp(12), 0, 0);
+            c.addView(rq);
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout chips = new LinearLayout(this);
+            chips.setOrientation(LinearLayout.HORIZONTAL);
+            hs.addView(chips);
+            for (int i = 0; i < replies.length(); i++) {
+                JSONObject rp = replies.optJSONObject(i);
+                if (rp == null) {
+                    continue;
+                }
+                Button chip = button(rp.optString("label"), Color.parseColor("#1C1F29"), TEXT, 40);
+                chip.setTextSize(13);
+                chip.setPadding(dp(14), 0, dp(14), 0);
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                cl.topMargin = dp(6);
+                cl.rightMargin = dp(6);
+                chip.setOnClickListener(v -> replyDialog(it, rp, outer, ask));
+                chips.addView(chip, cl);
+            }
+            c.addView(hs);
+        }
+        if (it.optBoolean("propose") && packages.length() > 0) {
+            Button pb = button(it.optString("proposal").isEmpty() ? "Crear propuesta" : "Nueva propuesta", Color.parseColor("#2A2410"), YELLOW, 46);
+            pb.setOnClickListener(v -> proposalDialog(it, outer, ask));
+            c.addView(pb);
+        }
+        String prop = it.optString("proposal");
+        if (!prop.isEmpty()) {
+            TextView pv = label("Ver su propuesta ›", YELLOW, 13);
+            pv.setPadding(0, dp(10), 0, dp(2));
+            pv.setOnClickListener(v -> open(prop, null, null));
+            c.addView(pv);
+        }
         String audit = it.optString("audit");
         if (!audit.isEmpty()) {
             TextView diag = label("Ver su diagnóstico ›", Color.parseColor("#00D4D4"), 13);
@@ -272,16 +324,8 @@ public class TodayActivity extends Activity {
                 JSONObject b = new JSONObject();
                 b.put("id", id);
                 b.put("action", action);
-                JSONObject r = Api.post(this, "today_action", b, 30000);
-                main.post(() -> {
-                    list.removeView(card);
-                    int left = list.getChildCount();
-                    updateHead(left);
-                    if (left == 0) {
-                        head.setText("Cargando…");
-                        load();
-                    }
-                });
+                Api.post(this, "today_action", b, 30000);
+                main.post(() -> removeCard(card));
             } catch (Exception e) {
                 main.post(() -> {
                     card.setAlpha(1f);
@@ -290,6 +334,174 @@ public class TodayActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    private void removeCard(View card) {
+        if (card.getParent() != list) {
+            return;
+        }
+        list.removeView(card);
+        int left = list.getChildCount();
+        updateHead(left);
+        if (left == 0) {
+            head.setText("Cargando…");
+            load();
+        }
+    }
+
+    private AlertDialog.Builder dialog() {
+        return new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert);
+    }
+
+    /** Acción de contacto en WordPress (responder, crear propuesta, enviarla por correo). */
+    private interface Done {
+        void run(JSONObject r);
+    }
+
+    private void contact(JSONObject body, View card, TextView ask, Done done) {
+        card.setAlpha(0.5f);
+        new Thread(() -> {
+            try {
+                JSONObject r = Api.post(this, "contact", body, 45000);
+                main.post(() -> {
+                    card.setAlpha(1f);
+                    done.run(r);
+                });
+            } catch (Exception e) {
+                main.post(() -> {
+                    card.setAlpha(1f);
+                    ask.setText("No se pudo: " + e.getMessage());
+                    ask.setTextColor(RED);
+                });
+            }
+        }).start();
+    }
+
+    private void replyDialog(JSONObject it, JSONObject rp, View card, TextView ask) {
+        AlertDialog.Builder d = dialog().setTitle(rp.optString("label") + " · " + it.optString("name")).setMessage(rp.optString("text"));
+        String wa = rp.optString("wa");
+        if (!wa.isEmpty()) {
+            d.setPositiveButton("WhatsApp", (x, y) -> open(wa, card, ask));
+        }
+        if (!it.optString("email").isEmpty()) {
+            d.setNeutralButton("Correo", (x, y) -> {
+                try {
+                    JSONObject b = new JSONObject();
+                    b.put("op", "reply");
+                    b.put("id", it.optInt("id"));
+                    b.put("reply", String.valueOf(rp.optInt("key")));
+                    contact(b, card, ask, r -> {
+                        toast("Respuesta enviada por correo.");
+                        removeCard(card);
+                    });
+                } catch (Exception ignored) {
+                    // JSONObject.put con claves fijas no falla.
+                }
+            });
+        }
+        d.setNegativeButton("Cancelar", null).show();
+    }
+
+    private static String money(double v) {
+        NumberFormat f = NumberFormat.getIntegerInstance(new Locale("es", "CO"));
+        return f.format(Math.round(v));
+    }
+
+    private void proposalDialog(JSONObject it, View card, TextView ask) {
+        LinearLayout f = new LinearLayout(this);
+        f.setOrientation(LinearLayout.VERTICAL);
+        f.setPadding(dp(20), dp(8), dp(20), 0);
+        f.addView(label("Paquete", MUTED, 13));
+        Spinner sp = new Spinner(this);
+        String[] names = new String[packages.length()];
+        for (int i = 0; i < packages.length(); i++) {
+            JSONObject pk = packages.optJSONObject(i);
+            double pr = pk == null ? 0 : pk.optDouble("price", 0);
+            names[i] = (pk == null ? "" : pk.optString("name")) + (pr > 0 ? " · $" + money(pr) : "");
+        }
+        ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, names);
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        sp.setAdapter(ad);
+        f.addView(sp);
+        f.addView(label("Precio", MUTED, 13));
+        EditText price = new EditText(this);
+        price.setInputType(InputType.TYPE_CLASS_NUMBER);
+        price.setSingleLine(true);
+        f.addView(price);
+        f.addView(label("Nota para el cliente (opcional)", MUTED, 13));
+        EditText note = new EditText(this);
+        note.setHint("Ej.: incluye el dominio por un año");
+        note.setMinLines(2);
+        f.addView(note);
+        sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int pos, long id) {
+                JSONObject pk = packages.optJSONObject(pos);
+                double pr = pk == null ? 0 : pk.optDouble("price", 0);
+                price.setText(pr > 0 ? money(pr) : "");
+            }
+
+            @Override
+            public void onNothingSelected(android.widget.AdapterView<?> parent) {
+            }
+        });
+        dialog().setTitle("Propuesta para " + it.optString("name"))
+                .setView(f)
+                .setPositiveButton("Crear", (x, y) -> {
+                    try {
+                        JSONObject b = new JSONObject();
+                        b.put("op", "proposal");
+                        b.put("id", it.optInt("id"));
+                        b.put("package", sp.getSelectedItemPosition());
+                        b.put("price", price.getText().toString());
+                        b.put("note", note.getText().toString());
+                        contact(b, card, ask, r -> proposalReady(it, r, card, ask));
+                    } catch (Exception ignored) {
+                        // Claves fijas.
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void proposalReady(JSONObject it, JSONObject r, View card, TextView ask) {
+        String url = r.optString("url");
+        String wa = r.optString("wa");
+        String email = r.optString("email");
+        GradientDrawable g = (GradientDrawable) card.getBackground();
+        g.setStroke(dp(2), YELLOW);
+        ask.setText("Propuesta lista: envíasela 👇");
+        ask.setTextColor(YELLOW);
+        AlertDialog.Builder d = dialog().setTitle("✓ Propuesta lista").setMessage("Envíasela a " + it.optString("name") + ". Te avisamos cuando la abra y si la acepta.\n\n" + url);
+        if (!wa.isEmpty()) {
+            d.setPositiveButton("WhatsApp", (x, y) -> {
+                open(wa, card, ask);
+                main.postDelayed(() -> removeCard(card), 800);
+            });
+        }
+        if (!email.isEmpty()) {
+            d.setNeutralButton("Correo", (x, y) -> {
+                try {
+                    JSONObject b = new JSONObject();
+                    b.put("op", "proposal_mail");
+                    b.put("id", it.optInt("id"));
+                    contact(b, card, ask, rr -> {
+                        toast("Propuesta enviada por correo.");
+                        removeCard(card);
+                    });
+                } catch (Exception ignored) {
+                    // Claves fijas.
+                }
+            });
+        }
+        d.setNegativeButton("Copiar enlace", (x, y) -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("Propuesta", url));
+                toast("Enlace copiado.");
+            }
+        });
+        d.show();
     }
 
     private int dp(int v) {
