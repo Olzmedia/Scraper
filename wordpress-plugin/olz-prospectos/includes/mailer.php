@@ -732,7 +732,7 @@ if ( ! function_exists( 'olzp_imap_check' ) ) {
 	function olzp_imap_check() {
 		global $wpdb;
 		$s = olzp_get_settings();
-		if ( empty( $s['imap_host'] ) || empty( $s['imap_user'] ) || ! function_exists( 'imap_open' ) ) {
+		if ( empty( $s['imap_host'] ) || empty( $s['imap_user'] ) || '' === (string) $s['imap_pass'] || ! function_exists( 'imap_open' ) ) {
 			return 0;
 		}
 		olzp_live( 'respuestas', 'Revisando el buzón por respuestas y rebotes' );
@@ -1044,6 +1044,7 @@ if ( ! function_exists( 'olzp_daily_summary' ) ) {
 if ( ! function_exists( 'olzp_smtp_presets' ) ) {
 	function olzp_smtp_presets() {
 		return array(
+			'hosting' => array( 'Tu hosting (premium345.web-hosting.com)', 'premium345.web-hosting.com', 465, 'ssl', 'include:spf.web-hosting.com' ),
 			'brevo' => array( 'Brevo (300 gratis al día)', 'smtp-relay.brevo.com', 587, 'tls', 'include:spf.brevo.com' ),
 			'ses'   => array( 'Amazon SES', 'email-smtp.us-east-1.amazonaws.com', 587, 'tls', 'include:amazonses.com' ),
 			'gmail' => array( 'Google Workspace', 'smtp.gmail.com', 587, 'tls', 'include:_spf.google.com' ),

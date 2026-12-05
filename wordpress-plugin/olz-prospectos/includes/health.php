@@ -117,8 +117,8 @@ if ( ! function_exists( 'olzp_health_checks' ) ) {
 		}
 
 		// 5. Respuestas
-		if ( '' === trim( (string) $s['imap_host'] ) || '' === trim( (string) $s['imap_user'] ) ) {
-			$add( 'warn', 'No se leen las respuestas (IMAP sin configurar)', 'Ajustes → Respuestas: pon el servidor, usuario y contraseña de info@. Sin eso no llegan a la bandeja ni se detectan rebotes.' );
+		if ( '' === trim( (string) $s['imap_host'] ) || '' === trim( (string) $s['imap_user'] ) || '' === (string) $s['imap_pass'] ) {
+			$add( 'warn', 'No se leen las respuestas (IMAP sin configurar)', ( '' !== trim( (string) $s['imap_host'] ) && '' !== trim( (string) $s['imap_user'] ) ? 'Ajustes → Respuestas: solo falta la contraseña de ' . $s['imap_user'] . ' (o ponla en Ajustes → Envío → Clave SMTP con «Tu hosting»).' : 'Ajustes → Respuestas: pon el servidor, usuario y contraseña de info@.' ) . ' Sin eso no llegan a la bandeja ni se detectan rebotes.' );
 		} elseif ( ! function_exists( 'imap_open' ) ) {
 			$add( 'bad', 'Tu hosting no tiene la extensión IMAP de PHP', 'Pídele a tu hosting que active «php-imap». Sin eso no se leen respuestas ni rebotes.' );
 		} else {

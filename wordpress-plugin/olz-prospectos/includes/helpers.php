@@ -94,6 +94,8 @@ if ( ! function_exists( 'olzp_default_settings' ) ) {
 				'quick_replies'     => "## Precio\nHola, {nombre}. Gracias por responder. Una web como la que le mostré parte desde {precio_desde}, con diseño para celular, botón de WhatsApp y presencia en Google. Si me cuenta qué necesita, hoy mismo le envío una propuesta exacta.\n\n## Ejemplos\nHola, {nombre}. Claro, estos son algunos trabajos recientes:\n{portafolio}\n¿Le preparo algo parecido para su negocio?\n\n## Cómo trabajamos\nHola, {nombre}. Trabajamos así: una llamada corta para entender su negocio, en pocos días le mostramos el diseño, hacemos los ajustes que quiera y la publicamos. Usted aprueba cada paso. ¿Hablamos 10 minutos?\n\n## Llamada\nHola, {nombre}. Con gusto. ¿Le queda bien una llamada de 10 minutos hoy o mañana? Dígame la hora y le marco.",
 				'smtp_enabled'      => 0,
 				'smtp_preset'       => 'brevo',
+				'mail_host'         => '',
+				'mail_port'         => 465,
 				'smtp_host'         => '',
 				'smtp_port'         => 587,
 				'smtp_secure'       => 'tls',
@@ -159,8 +161,34 @@ if ( ! function_exists( 'olzp_get_settings' ) ) {
 		if ( '' === trim( (string) $s['cta_whatsapp'] ) ) {
 			$s['cta_whatsapp'] = '+57 300 183 0541';
 		}
-		if ( ! is_email( $s['reply_to'] ) && false !== strpos( (string) home_url( '/' ), 'olzmedia.com' ) ) {
-			$s['reply_to'] = 'info@olzmedia.com';
+		if ( false !== strpos( (string) home_url( '/' ), 'olzmedia.com' ) ) {
+			// Datos del correo de olzmedia.com (hosting premium345.web-hosting.com, SSL). Solo llenan lo que esté vacío.
+			foreach ( array( 'reply_to' => 'info@olzmedia.com', 'from_email' => 'info@olzmedia.com', 'imap_user' => 'info@olzmedia.com' ) as $k => $v ) {
+				if ( ! is_email( $s[ $k ] ) ) {
+					$s[ $k ] = $v;
+				}
+			}
+			if ( '' === trim( (string) $s['imap_host'] ) ) {
+				$s['imap_host'] = 'premium345.web-hosting.com';
+				$s['imap_port'] = 993;
+			}
+			if ( '' === trim( (string) $s['mail_host'] ) ) {
+				$s['mail_host'] = 'premium345.web-hosting.com';
+				$s['mail_port'] = 465;
+			}
+			// Brevo sin activar y con un usuario de olzmedia.com (Brevo usa …@smtp-brevo.com): pasa al SMTP del hosting.
+			$su = strtolower( trim( (string) $s['smtp_user'] ) );
+			if ( empty( $s['smtp_enabled'] ) && 'brevo' === $s['smtp_preset'] && ( '' === $su || '@olzmedia.com' === substr( $su, -13 ) ) ) {
+				$s['smtp_preset'] = 'hosting';
+				$s['smtp_host']   = 'premium345.web-hosting.com';
+				$s['smtp_port']   = 465;
+				$s['smtp_secure'] = 'ssl';
+				$s['smtp_user']   = '' === $su ? 'info@olzmedia.com' : $su;
+			}
+			// Misma cuenta para enviar y leer: si falta la clave de IMAP, usa la del SMTP del hosting.
+			if ( '' === (string) $s['imap_pass'] && 'hosting' === $s['smtp_preset'] && '' !== (string) $s['smtp_pass'] && strtolower( trim( (string) $s['imap_user'] ) ) === strtolower( trim( (string) $s['smtp_user'] ) ) ) {
+				$s['imap_pass'] = $s['smtp_pass'];
+			}
 		}
 		return $s;
 	}

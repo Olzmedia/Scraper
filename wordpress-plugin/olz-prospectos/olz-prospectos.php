@@ -3,7 +3,7 @@
  * Plugin Name: OLZ Prospectos
  * Plugin URI:  https://olzmedia.com
  * Description: Busca negocios por ciudad o país (Google Places, OpenStreetMap y tu teléfono Android con Google Maps), diagnostica sus webs, les prepara una auditoría visual y los contacta automáticamente por correo con seguimientos. Avisa por Telegram cuando alguien responde o mira su diagnóstico.
- * Version:     1.13.3
+ * Version:     1.13.4
  * Author:      OLZ Media
  * Author URI:  https://olzmedia.com
  * Requires PHP: 7.4
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'OLZP_VERSION', '1.13.3' );
+define( 'OLZP_VERSION', '1.13.4' );
 define( 'OLZP_DB_VERSION', '10' );
 define( 'OLZP_FILE', __FILE__ );
 define( 'OLZP_DIR', plugin_dir_path( __FILE__ ) );
@@ -85,7 +85,7 @@ if ( ! function_exists( 'olzp_maybe_upgrade' ) ) {
 		if ( get_option( 'olzp_db_version' ) !== OLZP_DB_VERSION ) {
 			olzp_install_tables();
 		}
-		// 1.13.3: el teléfono saca todos los resultados de cada búsqueda (hasta 120, el máximo de Maps).
+		// 1.13.2: el teléfono saca todos los resultados de cada búsqueda (hasta 120, el máximo de Maps).
 		if ( ! get_option( 'olzp_1132_upgrade' ) ) {
 			if ( (int) get_option( 'olzp_mobile_per_query', 40 ) <= 40 ) {
 				update_option( 'olzp_mobile_per_query', 120, false );

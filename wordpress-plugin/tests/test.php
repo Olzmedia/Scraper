@@ -200,5 +200,6 @@ require __DIR__ . "/test_v1112.php";
 require __DIR__ . "/test_v1130.php";
 require __DIR__ . "/test_v1131.php";
 require __DIR__ . "/test_v1133.php";
+require __DIR__ . "/test_v1134.php";
 echo "\n$n pruebas, $fails fallas\n";
 exit( $fails ? 1 : 0 );

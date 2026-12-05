@@ -323,8 +323,11 @@ if ( ! function_exists( 'olzp_mailbox_smtp' ) ) {
 			return false;
 		}
 		$domain = substr( strrchr( $mb['email'], '@' ), 1 );
-		$host   = '' !== $mb['host'] ? $mb['host'] : ( '' !== trim( (string) olzp_setting( 'smtp_host' ) ) && 'brevo' !== olzp_setting( 'smtp_preset' ) && 'ses' !== olzp_setting( 'smtp_preset' ) ? trim( (string) olzp_setting( 'smtp_host' ) ) : 'mail.' . $domain );
-		$port   = (int) $mb['port'] ? (int) $mb['port'] : 587;
+		// El servidor del hosting (mail_host) vale para buzones del mismo dominio que el remitente.
+		$fdom   = strtolower( (string) substr( strrchr( (string) olzp_setting( 'from_email' ), '@' ), 1 ) );
+		$mhost  = strtolower( $domain ) === $fdom ? trim( (string) olzp_setting( 'mail_host' ) ) : '';
+		$host   = '' !== $mb['host'] ? $mb['host'] : ( '' !== $mhost ? $mhost : ( '' !== trim( (string) olzp_setting( 'smtp_host' ) ) && 'brevo' !== olzp_setting( 'smtp_preset' ) && 'ses' !== olzp_setting( 'smtp_preset' ) && 'hosting' !== olzp_setting( 'smtp_preset' ) ? trim( (string) olzp_setting( 'smtp_host' ) ) : 'mail.' . $domain ) );
+		$port   = (int) $mb['port'] ? (int) $mb['port'] : ( '' === $mb['host'] && '' !== $mhost ? (int) olzp_setting( 'mail_port' ) : 587 );
 		$phpmailer->isSMTP();
 		$phpmailer->Host       = $host;
 		$phpmailer->Port       = $port;
