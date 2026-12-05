@@ -113,10 +113,10 @@ public class MailActivity extends Activity {
                 st.addView(bt);
             }
             boolean full = b.optInt("sent") >= b.optInt("cap");
-            boolean paused = b.optBoolean("paused");
-            String line = (paused ? "⛔ " : "● ") + b.optString("email") + "   " + b.optInt("sent") + "/" + b.optInt("cap") + (paused ? " · en pausa" : (full ? " · lleno hoy" : "")) + " · rebotes " + b.optDouble("bounces", 0) + " %";
-            st.addView(Ui.label(this, line, paused ? Ui.RED : (full ? Ui.MUTED : Ui.TEXT), 13));
-            if (paused) {
+            boolean boxOff = b.optBoolean("paused");
+            String line = (boxOff ? "⛔ " : "● ") + b.optString("email") + "   " + b.optInt("sent") + "/" + b.optInt("cap") + (boxOff ? " · en pausa" : (full ? " · lleno hoy" : "")) + " · rebotes " + b.optDouble("bounces", 0) + " %";
+            st.addView(Ui.label(this, line, boxOff ? Ui.RED : (full ? Ui.MUTED : Ui.TEXT), 13));
+            if (boxOff) {
                 st.addView(Ui.label(this, b.optString("reason"), Ui.MUTED, 12));
                 Button rs = Ui.button(this, "Reanudar " + b.optString("email"), Ui.CARD2, Ui.OK);
                 String key = b.optString("key");
