@@ -573,6 +573,13 @@ final class MapsScraper {
             row.put("facebook", r.optString("facebook"));
             row.put("whatsapp", r.optString("whatsapp"));
             row.put("senales", r.optString("senales"));
+            row.put("plus_code", r.optString("plus_code"));
+            row.put("descripcion", r.optString("descripcion"));
+            row.put("precio", r.optString("precio"));
+            row.put("menu", r.optString("menu"));
+            row.put("reservas", r.optString("reservas"));
+            row.put("servicios", r.optString("servicios"));
+            row.put("fotos", r.optString("fotos"));
             row.put("url_maps", link);
             row.put("ciudad", city);
             row.put("pais", country);
