@@ -1,0 +1,45 @@
+name: Plugin WordPress (pruebas y zip)
+
+# Corre las pruebas del plugin OLZ Prospectos y genera el zip instalable.
+on:
+  push:
+    branches: [ main, android-app ]
+    paths: [ 'wordpress-plugin/**', '.github/workflows/plugin-tests.yml' ]
+  pull_request:
+    paths: [ 'wordpress-plugin/**' ]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configurar PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite, mbstring, dom, zip
+          coverage: none
+
+      - name: Configurar Node 20
+        uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: Correr pruebas (PHP + render + JS)
+        working-directory: wordpress-plugin/tests
+        run: ./run-tests.sh
+
+      - name: Armar zip del plugin
+        working-directory: wordpress-plugin
+        run: |
+          V=$(grep -m1 "Version:" olz-prospectos/olz-prospectos.php | awk '{print $NF}')
+          echo "V=$V" >> "$GITHUB_ENV"
+          zip -qr "OLZ-Prospectos-$V.zip" olz-prospectos
+
+      - name: Subir zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: OLZ-Prospectos-${{ env.V }}
+          path: wordpress-plugin/OLZ-Prospectos-*.zip

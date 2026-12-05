@@ -1,0 +1,26 @@
+const { JSDOM } = require('jsdom');
+const fs = require('fs');
+const html = fs.readFileSync(__dirname + '/out-audit-cta.html', 'utf8');
+let n = 0, fails = 0;
+const ok = (c, m) => { n++; if (!c) { fails++; console.log('FALLA: ' + m); } };
+const dom = new JSDOM(html, { runScripts: 'dangerously', url: 'https://olzmedia.com/auditoria/x/', beforeParse(w) {
+  w.fetchCalls = []; w.opened = [];
+  w.fetch = (u, o) => { w.fetchCalls.push([u, o]); return Promise.resolve({ json: () => Promise.resolve({ ok: true }) }); };
+  w.open = (u) => { w.opened.push(u); };
+  w.navigator.sendBeacon = () => true;
+} });
+const w = dom.window, D = w.document;
+const f = D.querySelector('.cform');
+const set = (n, v) => { f.querySelector('[name=' + n + ']').value = v; };
+const click = (canal) => f.querySelector('[data-canal="' + canal + '"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+ok(!f.querySelector('[name=empresa]') && f.querySelectorAll('input:not(.hp),textarea').length === 3, 'formulario simple: nombre, WhatsApp o correo, mensaje');
+ok(f.querySelectorAll('[data-canal]').length === 2, 'botones WhatsApp y Correo');
+click('correo');
+ok(w.fetchCalls.length === 0 && /WhatsApp o su correo/.test(f.querySelector('.cmsg').textContent), 'correo: pide correo o teléfono');
+set('mensaje', 'Necesito mejorar la velocidad'); set('nombre', 'Ana');
+click('whatsapp');
+ok(w.opened.length === 1 && w.opened[0].startsWith('https://wa.me/573001830541?text=') && decodeURIComponent(w.opened[0]).includes('Necesito mejorar la velocidad') && decodeURIComponent(w.opened[0]).includes('Ana'), 'WhatsApp: abre wa.me con el mensaje armado');
+ok(w.fetchCalls.length === 1 && w.fetchCalls[0][1].body.get('canal') === 'whatsapp', 'WhatsApp: también te avisa');
+set('contacto', 'ana@empresa.com'); click('correo');
+ok(w.fetchCalls.length === 2 && w.fetchCalls[1][1].body.get('canal') === 'correo' && w.fetchCalls[1][1].body.get('contacto') === 'ana@empresa.com', 'correo: envía los datos');
+setTimeout(() => { ok(/menos de 24 horas/.test(D.querySelector('#contacto').textContent), 'correo: muestra gracias'); console.log(n + ' pruebas JS, ' + fails + ' fallas'); process.exitCode = fails ? 1 : 0; }, 50);

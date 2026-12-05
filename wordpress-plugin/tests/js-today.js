@@ -1,0 +1,46 @@
+const { JSDOM } = require('jsdom');
+const fs = require('fs');
+const html = fs.readFileSync(__dirname + '/out-today.html', 'utf8');
+const js = fs.readFileSync(require('path').join(__dirname, '..', 'olz-prospectos', 'assets', 'admin.js'), 'utf8');
+let n = 0, fails = 0;
+const ok = (c, m) => { n++; if (!c) { fails++; console.log('FALLA: ' + m); } };
+const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://olzmedia.com/wp-admin/admin.php?page=olzp-hoy' });
+const w = dom.window, D = w.document;
+w.calls = []; w.reply = { success: true, data: { left: 9 } };
+w.fetch = (u, o) => { w.calls.push([u, o]); return Promise.resolve({ json: () => Promise.resolve(w.reply) }); };
+w.eval(js); w.OLZP.todayInit(D);
+const cards = () => D.querySelectorAll('.olzp-tcard:not(.is-done)');
+const total = cards().length;
+const c0 = Array.from(cards()).find((c) => c.querySelector('.tc-wa'));
+ok(total === 7 && D.querySelector('[data-olzp-today-left]').textContent === '7', 'muestra 7 tarjetas y el contador');
+ok(c0.querySelector('.tc-wa') && c0.querySelectorAll('.tc-r').length === 3 && c0.querySelector('.tc-r-main'), 'tarjeta: WhatsApp y 3 resultados');
+c0.querySelector('.tc-wa').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+const wb = w.calls[0] && w.calls[0][1].body;
+ok(c0.classList.contains('is-contacted') && w.calls.length === 1 && wb.get('op') === 'wa_log' && wb.get('id') === c0.dataset.id && c0.dataset.kind !== 'whatsapp', 'abrir WhatsApp marca la tarjeta y lo anota en «WhatsApp enviados»');
+w.calls.length = 0;
+const cw = Array.from(cards()).find((c) => c.dataset.kind === 'whatsapp');
+cw.querySelector('.tc-wa').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+const wb2 = w.calls[0] && w.calls[0][1].body;
+ok(w.calls.length === 1 && wb2.get('action') === 'olzp_today' && wb2.get('act') === 'wa_enviado' && wb2.get('id') === cw.dataset.id, 'primer mensaje por WhatsApp: se marca enviado al tocar el botón');
+w.calls.length = 0;
+c0.querySelector('.tc-r-main').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+c0.querySelector('.tc-r-main').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+const b = w.calls[0] && w.calls[0][1].body;
+ok(w.calls.length === 1 && b.get('action') === 'olzp_today' && b.get('nonce') === 'n' && b.get('id') === c0.dataset.id && b.get('act') === c0.querySelector('.tc-r-main').dataset.act && /admin-ajax\.php$/.test(w.calls[0][0]), 'resultado: un solo envío con id y acción');
+setTimeout(() => {
+  ok(c0.classList.contains('is-done') && D.querySelector('[data-olzp-today-left]').textContent === '6', 'quita la tarjeta y baja el contador');
+  w.reply = { success: false, data: 'Acción inválida.' };
+  const c1 = cards()[0];
+  c1.querySelector('.tc-r').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  setTimeout(() => {
+    ok(!c1.classList.contains('is-saving') && c1.querySelector('.tc-err').textContent === 'Acción inválida.', 'error: lo muestra en la tarjeta');
+    w.reply = { success: true, data: { left: 0 } };
+    let chain = Promise.resolve();
+    Array.from(cards()).forEach((c) => c.querySelector('.tc-r').dispatchEvent(new w.MouseEvent('click', { bubbles: true })));
+    setTimeout(() => {
+      ok(cards().length === 0 && D.querySelector('[data-olzp-today-left]').textContent === '0' && D.querySelectorAll('.olzp-today-empty').length === 1, 'al terminar: «¡Todo al día!» una sola vez');
+      ok(cw.classList.contains('is-done'), 'la de WhatsApp salió sola');
+      console.log(n + ' pruebas JS, ' + fails + ' fallas'); process.exitCode = fails ? 1 : 0;
+    }, 800);
+  }, 50);
+}, 50);

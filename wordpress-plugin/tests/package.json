@@ -1,0 +1,7 @@
+{
+  "name": "olz-prospectos-tests",
+  "private": true,
+  "description": "Pruebas del plugin OLZ Prospectos",
+  "scripts": { "test": "./run-tests.sh" },
+  "dependencies": { "jsdom": "^24.1.3" }
+}
