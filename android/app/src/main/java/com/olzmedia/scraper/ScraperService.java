@@ -414,7 +414,7 @@ public class ScraperService extends Service implements MapsScraper.Listener {
     @Override
     public void onFinish(String result, String message) {
         Live.working = false;
-        Live.status = "blocked".equals(result) ? "Google pide verificación" : "En espera";
+        Live.status = "blocked".equals(result) ? "El buscador pide verificación" : "En espera";
         if ("blocked".equals(result)) {
             message = message + ". Abre la app, resuélvela en el navegador y toca «Ya la resolví». Si no, sigue sola más tarde.";
         }

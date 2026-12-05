@@ -57,7 +57,12 @@ final class MapsScraper {
     private final String placeJs;
     private final String searchJs;
     private final String bingJs;
-    private boolean bing = true;
+    private final String ddgJs;
+    /** Buscador en uso: duckduckgo, bing o google. */
+    private String engine = "duckduckgo";
+    private boolean autoEngine = true;
+    /** En automático: si DuckDuckGo no trae nada para un negocio, se prueba una vez con Bing. */
+    private boolean retried;
     private boolean enrichMode;
     private String lastUrl = "https://www.google.com/";
     final WebView web;
@@ -90,6 +95,7 @@ final class MapsScraper {
         placeJs = asset("olz_place.js");
         searchJs = asset("olz_search.js");
         bingJs = asset("olz_bing.js");
+        ddgJs = asset("olz_ddg.js");
         web = new WebView(this.ctx);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -191,7 +197,10 @@ final class MapsScraper {
     void startEnrich(JSONObject params, Listener l) throws JSONException {
         this.listener = l;
         this.items = params.getJSONArray("items");
-        this.bing = !"google".equals(params.optString("engine", "bing"));
+        String pref = Prefs.engine(ctx);
+        this.autoEngine = "auto".equals(pref) || !("duckduckgo".equals(pref) || "google".equals(pref) || "bing".equals(pref));
+        this.engine = autoEngine ? "duckduckgo" : pref;
+        this.retried = false;
         this.itemIndex = 0;
         this.foundJob = 0;
         this.running = true;
@@ -220,17 +229,14 @@ final class MapsScraper {
         }
         String url;
         try {
-            String gl = it.optString("gl", "co");
-            url = bing
-                    ? "https://www.bing.com/search?q=" + URLEncoder.encode(it.optString("q"), "UTF-8") + "&setlang=es&cc=" + URLEncoder.encode(gl.toUpperCase(java.util.Locale.ROOT), "UTF-8") + "&count=10"
-                    : "https://www.google.com/search?q=" + URLEncoder.encode(it.optString("q"), "UTF-8") + "&hl=es&gl=" + URLEncoder.encode(gl, "UTF-8") + "&num=10&pws=0";
+            url = searchUrl(engine, it.optString("q"), it.optString("gl", "co"));
         } catch (IOException e) {
             itemIndex++;
             nextSearch();
             return;
         }
-        Live.detail = "Buscando correo " + (itemIndex + 1) + " de " + items.length() + ": " + it.optString("q");
-        Live.log((bing ? "Bing: " : "Google: ") + it.optString("q"));
+        Live.detail = "Buscando correo " + (itemIndex + 1) + " de " + items.length() + " (" + engineName(engine) + "): " + it.optString("q");
+        Live.log(engineName(engine) + ": " + it.optString("q"));
         polls = 0;
         final int t = ++token;
         lastUrl = url;
@@ -243,13 +249,21 @@ final class MapsScraper {
             return;
         }
         polls++;
-        web.evaluateJavascript(bing ? bingJs : searchJs, value -> {
+        web.evaluateJavascript("bing".equals(engine) ? bingJs : ("google".equals(engine) ? searchJs : ddgJs), value -> {
             if (t != token || !running) {
                 return;
             }
             JSONObject r = parse(value);
             if (r != null && r.optBoolean("blocked")) {
-                finish("blocked", (bing ? "Bing" : "Google") + " pidió verificación (captcha)");
+                String next = nextEngine(engine);
+                if (autoEngine && next != null) {
+                    Live.log(engineName(engine) + " pidió verificación: sigo con " + engineName(next));
+                    engine = next;
+                    token++;
+                    h.postDelayed(this::nextSearch, 3000);
+                    return;
+                }
+                finish("blocked", engineName(engine) + " pidió verificación (captcha)");
                 return;
             }
             if (r != null && r.optBoolean("consent")) {
@@ -260,6 +274,20 @@ final class MapsScraper {
                 h.postDelayed(() -> pollSearch(t, it), 1200);
                 return;
             }
+            boolean empty = r == null || r.optJSONArray("organic") == null || r.optJSONArray("organic").length() == 0;
+            if (empty && autoEngine && "duckduckgo".equals(engine) && !retried) {
+                // DuckDuckGo no encontró nada: este negocio se prueba una vez con Bing.
+                retried = true;
+                engine = "bing";
+                token++;
+                Live.log("Sin resultados en DuckDuckGo: pruebo con Bing");
+                h.postDelayed(this::nextSearch, 2000);
+                return;
+            }
+            if (retried && autoEngine) {
+                engine = "duckduckgo"; // Se vuelve a DuckDuckGo para el siguiente negocio.
+            }
+            retried = false;
             token++;
             JSONObject out = new JSONObject();
             try {
@@ -273,8 +301,39 @@ final class MapsScraper {
             itemIndex++;
             listener.onProgress(itemIndex, "Correo buscado " + itemIndex + " de " + items.length());
             // Más pausa que en Maps: Google Search es más estricto.
-            h.postDelayed(this::nextSearch, bing ? 6000 + rnd.nextInt(6000) : 15000 + rnd.nextInt(15000));
+            h.postDelayed(this::nextSearch, "google".equals(engine) ? 15000 + rnd.nextInt(15000) : 5000 + rnd.nextInt(6000));
         });
+    }
+
+    static String engineName(String e) {
+        return "bing".equals(e) ? "Bing" : ("google".equals(e) ? "Google" : "DuckDuckGo");
+    }
+
+    /** En automático, si un buscador pide verificación se sigue con el siguiente. */
+    private static String nextEngine(String e) {
+        if ("duckduckgo".equals(e)) {
+            return "bing";
+        }
+        if ("bing".equals(e)) {
+            return "google";
+        }
+        return null;
+    }
+
+    private static String searchUrl(String engine, String q, String gl) throws IOException {
+        String qq = URLEncoder.encode(q, "UTF-8");
+        String g = gl == null || gl.isEmpty() ? "co" : gl.toLowerCase(java.util.Locale.ROOT);
+        if ("bing".equals(engine)) {
+            return "https://www.bing.com/search?q=" + qq + "&setlang=es&cc=" + URLEncoder.encode(g.toUpperCase(java.util.Locale.ROOT), "UTF-8") + "&count=10";
+        }
+        if ("google".equals(engine)) {
+            return "https://www.google.com/search?q=" + qq + "&hl=es&gl=" + URLEncoder.encode(g, "UTF-8") + "&num=10&pws=0";
+        }
+        String kl = java.util.Arrays.asList("co", "mx", "ar", "cl", "pe", "es", "us").contains(g) ? g + "-es" : "wt-wt";
+        if ("us".equals(g)) {
+            kl = "us-en";
+        }
+        return "https://html.duckduckgo.com/html/?q=" + qq + "&kl=" + kl;
     }
 
     void stop() {

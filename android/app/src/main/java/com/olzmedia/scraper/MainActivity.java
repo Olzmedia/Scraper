@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
     private LinearLayout settingsBox;
     private TextView settingsToggle;
     private LinearLayout summaryBox;
+    private LinearLayout healthBox;
     private View screen;
     private long summaryAt;
     private FrameLayout captchaBox;
@@ -130,6 +131,9 @@ public class MainActivity extends Activity {
         td.addView(todayBtn);
 
         // Resumen con tus números (se toca para ir a cada pantalla)
+        healthBox = new LinearLayout(this);
+        healthBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(healthBox);
         summaryBox = new LinearLayout(this);
         summaryBox.setOrientation(LinearLayout.VERTICAL);
         root.addView(summaryBox);
@@ -150,9 +154,20 @@ public class MainActivity extends Activity {
         toggle.setOnClickListener(v -> onToggle());
         st.addView(toggle);
 
+        // Buscador para encontrar correos
+        TextView eh = label("Buscador para encontrar correos", MUTED, 13);
+        eh.setPadding(0, dp(12), 0, 0);
+        st.addView(eh);
+        LinearLayout engines = new LinearLayout(this);
+        engines.setOrientation(LinearLayout.HORIZONTAL);
+        st.addView(engines);
+        TextView ehelp = label("", MUTED, 12);
+        st.addView(ehelp);
+        renderEngines(engines, ehelp);
+
         // Verificación de Google (captcha) que el usuario puede resolver
         captchaCard = card(root);
-        TextView ct = label("Google pide verificación", YELLOW, 17);
+        TextView ct = label("El buscador pide verificación", YELLOW, 17);
         ct.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         captchaCard.addView(ct);
         captchaCard.addView(label("Resuélvela en el navegador de abajo (marca la casilla o elige las imágenes) y toca el botón. Si no puedes ahora, el teléfono sigue solo más tarde.", TEXT, 14));
@@ -285,6 +300,42 @@ public class MainActivity extends Activity {
         toast("Guardado. Conectando…");
     }
 
+    private void renderEngines(LinearLayout box, TextView help) {
+        box.removeAllViews();
+        String cur = Prefs.engine(this);
+        String[][] opts = {{"auto", "Automático"}, {"duckduckgo", "DuckDuckGo"}, {"google", "Google"}, {"bing", "Bing"}};
+        for (String[] o : opts) {
+            TextView c = Ui.chip(this, o[1], o[0].equals(cur));
+            c.setTextSize(12);
+            c.setPadding(dp(8), dp(8), dp(8), dp(8));
+            c.setSingleLine(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, "duckduckgo".equals(o[0]) || "auto".equals(o[0]) ? 1.25f : 1f);
+            lp.topMargin = dp(6);
+            lp.rightMargin = dp(4);
+            c.setOnClickListener(v -> {
+                Prefs.setEngine(this, o[0]);
+                renderEngines(box, help);
+                toast("Buscador: " + o[1] + ". Se usa desde la próxima búsqueda de correos.");
+            });
+            box.addView(c, lp);
+        }
+        String h;
+        switch (cur) {
+            case "duckduckgo":
+                h = "Rápido y casi nunca pide verificación.";
+                break;
+            case "google":
+                h = "Los mejores resultados, pero pide verificación (captcha) seguido: va más lento.";
+                break;
+            case "bing":
+                h = "Rápido, pero a veces trae resultados que no son del negocio.";
+                break;
+            default:
+                h = "Recomendado: DuckDuckGo; si no encuentra nada prueba Bing, y si uno pide verificación sigue con el otro.";
+        }
+        help.setText(h);
+    }
+
     private void showSettings(boolean open) {
         settingsBox.setVisibility(open ? View.VISIBLE : View.GONE);
         settingsToggle.setText((open ? "▾ " : "▸ ") + "Configuración y actividad");
@@ -318,6 +369,7 @@ public class MainActivity extends Activity {
         }
         summaryAt = System.currentTimeMillis();
         Ui.api(this, "summary", null, this::renderSummary, e -> summaryAt = System.currentTimeMillis() - 45000);
+        Ui.api(this, "health", null, this::renderHealth, e -> { });
     }
 
     private LinearLayout tile(String value, String name, int color, Runnable go) {
@@ -346,6 +398,38 @@ public class MainActivity extends Activity {
         Intent i = new Intent(this, ProspectsActivity.class).putExtra("filter", filter);
         i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         startActivity(i);
+    }
+
+    /** Revisión para dejarlo trabajando solo: solo muestra lo que hay que arreglar. */
+    private void renderHealth(org.json.JSONObject r) {
+        healthBox.removeAllViews();
+        org.json.JSONArray cs = r.optJSONArray("checks");
+        int bad = 0;
+        LinearLayout c = Ui.card(this, healthBox);
+        TextView h = Ui.title(this, "", 16);
+        c.addView(h);
+        for (int i = 0; cs != null && i < cs.length(); i++) {
+            org.json.JSONObject x = cs.optJSONObject(i);
+            if (x == null || "ok".equals(x.optString("level"))) {
+                continue;
+            }
+            bad++;
+            boolean red = "bad".equals(x.optString("level"));
+            TextView t = Ui.label(this, (red ? "⛔ " : "⚠️ ") + x.optString("title"), red ? Ui.RED : YELLOW, 14);
+            t.setPadding(0, dp(8), 0, 0);
+            c.addView(t);
+            TextView f = Ui.label(this, x.optString("fix"), MUTED, 12);
+            f.setVisibility(View.GONE);
+            c.addView(f);
+            t.setOnClickListener(v -> f.setVisibility(f.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        }
+        if (bad == 0) {
+            h.setText("✅ Todo listo para trabajar solo");
+            h.setTextColor(Ui.OK);
+        } else {
+            h.setText("Revisión: " + bad + (bad == 1 ? " cosa por arreglar" : " cosas por arreglar"));
+            c.addView(Ui.label(this, "Toca cada una para ver cómo arreglarla.", MUTED, 12));
+        }
     }
 
     private void renderSummary(org.json.JSONObject r) {

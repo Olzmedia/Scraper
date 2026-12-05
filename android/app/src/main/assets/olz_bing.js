@@ -25,12 +25,13 @@
       r.ready = true;
     }
     var items = document.querySelectorAll('#b_results > li.b_algo');
+    if (!items.length) { items = document.querySelectorAll('li.b_algo, #b_results .b_algo, #b_results > li'); }
     for (var i = 0; i < items.length && r.organic.length < 10; i++) {
-      var a = items[i].querySelector('h2 a');
+      var a = items[i].querySelector('h2 a, .b_title a, a.tilk');
       if (!a) { continue; }
       var link = realUrl(a.href || a.getAttribute('href') || '');
       if (!/^https?:\/\//.test(link) || /^https?:\/\/(www\.)?bing\.com/.test(link)) { continue; }
-      var sn = items[i].querySelector('.b_caption p, p.b_lineclamp2, p.b_lineclamp3, p.b_lineclamp4, .b_snippet, p');
+      var sn = items[i].querySelector('.b_caption p, p.b_lineclamp1, p.b_lineclamp2, p.b_lineclamp3, p.b_lineclamp4, .b_snippet, .b_algoSlug, .b_paractl, p');
       r.organic.push({
         title: (a.innerText || '').trim().slice(0, 300),
         link: link,

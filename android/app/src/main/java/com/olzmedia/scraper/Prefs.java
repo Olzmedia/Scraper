@@ -19,6 +19,9 @@ final class Prefs {
     /** 0 = /wp-json/..., 1 = ?rest_route=... (webs sin enlaces permanentes). */
     static int restMode(Context c) { return get(c).getInt("rest_mode", 0); }
     /** Último aviso recibido de WordPress (-1 = nunca: no se piden los viejos). */
+    /** Buscador para encontrar correos: auto (DuckDuckGo y, si falla, Bing y Google), duckduckgo, google o bing. */
+    static String engine(Context c) { return get(c).getString("engine", "auto"); }
+    static void setEngine(Context c, String e) { get(c).edit().putString("engine", e).apply(); }
     static int alertSeq(Context c) { return get(c).getInt("alert_seq", -1); }
     static void setAlertSeq(Context c, int seq) { get(c).edit().putInt("alert_seq", seq).apply(); }
     /** Buscar negocios (si está en pausa, la app sigue conectada solo para los avisos). */
