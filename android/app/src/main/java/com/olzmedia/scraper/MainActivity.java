@@ -403,6 +403,30 @@ public class MainActivity extends Activity {
                     tile(money.optString("won30"), "ganado en 30 días", Ui.OK, () -> goBusiness("cliente"))));
         }
 
+        org.json.JSONArray calls = r.optJSONArray("calls");
+        if (calls != null && calls.length() > 0) {
+            LinearLayout cl = Ui.card(this, summaryBox);
+            cl.addView(Ui.title(this, "📅 Próximas llamadas", 17));
+            for (int i = 0; i < calls.length(); i++) {
+                org.json.JSONObject x = calls.optJSONObject(i);
+                if (x == null) {
+                    continue;
+                }
+                if (i > 0) {
+                    cl.addView(Ui.divider(this));
+                }
+                LinearLayout row = Ui.listRow(this, x.optString("name"), x.optString("when") + (x.optString("phone").isEmpty() ? "" : " · " + x.optString("phone")) + (x.optString("note").isEmpty() ? "" : " · «" + x.optString("note") + "»"), "", MUTED);
+                int pid = x.optInt("id");
+                row.setOnClickListener(v -> Ui.openProspect(this, pid));
+                cl.addView(row);
+            }
+        }
+        LinearLayout rp = Ui.card(this, summaryBox);
+        TextView rpt = Ui.title(this, "📊 Informe semanal  ›", 16);
+        rp.addView(rpt);
+        rp.addView(Ui.label(this, "Qué campañas y mensajes traen respuestas y ventas, y qué hacer.", MUTED, 12));
+        rp.setOnClickListener(v -> startActivity(new Intent(this, ReportActivity.class)));
+
         org.json.JSONArray best = r.optJSONArray("best");
         if (best != null && best.length() > 0) {
             LinearLayout b = Ui.card(this, summaryBox);

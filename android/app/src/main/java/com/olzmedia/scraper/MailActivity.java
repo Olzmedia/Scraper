@@ -113,7 +113,16 @@ public class MailActivity extends Activity {
                 st.addView(bt);
             }
             boolean full = b.optInt("sent") >= b.optInt("cap");
-            st.addView(Ui.label(this, b.optString("email") + "   " + b.optInt("sent") + "/" + b.optInt("cap") + (full ? " · lleno hoy" : ""), full ? Ui.MUTED : Ui.TEXT, 13));
+            boolean paused = b.optBoolean("paused");
+            String line = (paused ? "⛔ " : "● ") + b.optString("email") + "   " + b.optInt("sent") + "/" + b.optInt("cap") + (paused ? " · en pausa" : (full ? " · lleno hoy" : "")) + " · rebotes " + b.optDouble("bounces", 0) + " %";
+            st.addView(Ui.label(this, line, paused ? Ui.RED : (full ? Ui.MUTED : Ui.TEXT), 13));
+            if (paused) {
+                st.addView(Ui.label(this, b.optString("reason"), Ui.MUTED, 12));
+                Button rs = Ui.button(this, "Reanudar " + b.optString("email"), Ui.CARD2, Ui.OK);
+                String key = b.optString("key");
+                rs.setOnClickListener(v -> load("resume_box:" + key));
+                st.addView(rs);
+            }
         }
         Button now = Ui.button(this, "Enviar ahora", Ui.YELLOW, android.graphics.Color.BLACK);
         now.setOnClickListener(v -> {

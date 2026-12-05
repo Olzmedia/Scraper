@@ -178,6 +178,21 @@ public class ProspectActivity extends Activity {
         }
         e.addView(wrap);
 
+        // Llamada agendada
+        JSONObject call = d.optJSONObject("call");
+        if (call != null) {
+            LinearLayout cc = Ui.card(this, body);
+            TextView ct = Ui.title(this, "📅 Llamada: " + call.optString("when"), 15);
+            ct.setTextColor(Ui.YELLOW);
+            cc.addView(ct);
+            if (!call.optString("note").isEmpty()) {
+                cc.addView(Ui.label(this, "«" + call.optString("note") + "»", Ui.TEXT, 14));
+            }
+            Button gc = Ui.button(this, "Agregar a mi calendario", Ui.CARD2, Ui.TEXT);
+            gc.setOnClickListener(v -> Ui.open(this, call.optString("gcal")));
+            cc.addView(gc);
+        }
+
         // Recordarme
         LinearLayout rm = Ui.card(this, body);
         rm.addView(Ui.title(this, "Recordarme", 15));
