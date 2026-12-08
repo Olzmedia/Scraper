@@ -867,7 +867,7 @@ if ( ! function_exists( 'olzp_render_audit_page' ) ) {
 		);
 		$wa_num    = preg_replace( '/\D/', '', (string) $s['cta_whatsapp'] );
 		$place   = trim( $p['category'] . ' · ' . $p['city'], ' ·' );
-		$rating  = null !== $p['rating'] && (float) $p['rating'] > 0 ? (float) $p['rating'] : 0;
+		$rating  = isset( $p['rating'] ) && (float) $p['rating'] > 0 ? (float) $p['rating'] : 0;
 		$bench   = olzp_audit_benchmark( $p );
 		$pal     = olzp_sector_palette( $p );
 		$fixes   = olzp_issue_fixes();
@@ -877,8 +877,8 @@ if ( ! function_exists( 'olzp_render_audit_page' ) ) {
 		$cj      = json_decode( (string) ( isset( $p['checks'] ) ? $p['checks'] : '' ), true );
 		$site_name = is_array( $cj ) && ! empty( $cj['site_name'] ) ? $cj['site_name'] : '';
 		$works   = olzp_portfolio_items( $pal['niche'], 3 );
-		$hours   = olzp_note_value( $p['notes'], 'horario' );
-		$address = trim( (string) $p['address'] );
+		$hours   = olzp_note_value( isset( $p['notes'] ) ? $p['notes'] : '', 'horario' );
+		$address = trim( (string) ( isset( $p['address'] ) ? $p['address'] : '' ) );
 		$circ    = 2 * M_PI * 52;
 		$dash    = round( $circ * $health / 100, 1 );
 		$hcolor  = $health >= 70 ? '#3FD48F' : ( $health >= 40 ? '#F6C200' : '#E84040' );

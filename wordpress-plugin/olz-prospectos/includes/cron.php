@@ -42,6 +42,10 @@ if ( ! function_exists( 'olzp_tick' ) ) {
 		$start = time();
 
 		try {
+			// 0. Enviar primero: es lo que trae clientes. Antes iba al final y, con muchos diagnósticos
+			// pendientes, el ciclo se quedaba sin tiempo y no salía ningún correo.
+			olzp_send_due();
+
 			// 1. Buscar: un paso por campaña activa con trabajo pendiente (máx. 3 por vuelta).
 			$campaigns = $wpdb->get_results( 'SELECT * FROM ' . olzp_table( 'campaigns' ) . ' WHERE active = 1 ORDER BY last_run IS NULL DESC, last_run ASC LIMIT 20', ARRAY_A );
 			$ran       = 0;
@@ -59,7 +63,7 @@ if ( ! function_exists( 'olzp_tick' ) ) {
 			$batch = max( 1, (int) olzp_setting( 'scan_batch' ) );
 			$ids   = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . olzp_table( 'prospects' ) . " WHERE status = 'nuevo' ORDER BY reviews DESC, id ASC LIMIT %d", $batch ) );
 			foreach ( $ids as $id ) {
-				if ( time() - $start > 120 ) {
+				if ( time() - $start > 110 ) {
 					break;
 				}
 				olzp_scan_prospect( (int) $id );
@@ -94,10 +98,7 @@ if ( ! function_exists( 'olzp_tick' ) ) {
 				}
 			}
 
-			// 5. Enviar dentro del horario y el límite diario.
-			if ( time() - $start < 205 ) {
-				olzp_send_due();
-			}
+			// 5. (Los envíos van al principio del ciclo.)
 
 			// 5b. Recordatorios que vencieron: aviso al teléfono.
 			if ( function_exists( 'olzp_reminders_due' ) ) {

@@ -1,0 +1,29 @@
+name: App (pruebas de los scripts del navegador)
+
+# Prueba los scripts que leen Maps, DuckDuckGo, Bing y Google en un Chrome real.
+on:
+  push:
+    branches: [ main, android-app ]
+    paths: [ 'android/app/src/main/assets/**', 'android/tests/**', '.github/workflows/app-scripts.yml' ]
+  workflow_dispatch:
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Instalar Playwright y jsdom
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          npm install --no-save --no-audit --no-fund jsdom@24
+      - name: Probar scripts
+        run: |
+          python android/tests/scripts_test.py
+          node android/tests/ddg_test.js

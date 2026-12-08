@@ -146,7 +146,7 @@ if ( ! function_exists( 'olzp_mobile_next_job' ) ) {
 		}
 		// Búsqueda de correos en Google solo cada 2 tandas de Maps: Google Search pide captcha más rápido.
 		$streak = (int) get_option( 'olzp_mobile_search_streak', 0 );
-		$order  = $streak >= 2 ? array( 'enrich', 'search' ) : array( 'search', 'enrich' );
+		$order  = $streak >= 1 ? array( 'enrich', 'search' ) : array( 'search', 'enrich' ); // Una de Maps, una de correos.
 		foreach ( $order as $kind ) {
 			$job = 'search' === $kind ? olzp_mobile_next_search() : olzp_mobile_next_enrich();
 			if ( $job ) {
@@ -161,7 +161,7 @@ if ( ! function_exists( 'olzp_mobile_next_job' ) ) {
 
 if ( ! function_exists( 'olzp_mobile_next_enrich' ) ) {
 	/**
-	 * Hasta 8 negocios sin correo para que el teléfono los busque en Google (solo si no hay Serper).
+	 * Hasta 15 negocios sin correo para que el teléfono los busque en Google (solo si no hay Serper).
 	 */
 	function olzp_mobile_next_enrich() {
 		global $wpdb;
@@ -171,7 +171,7 @@ if ( ! function_exists( 'olzp_mobile_next_enrich' ) ) {
 		$inbox = get_option( 'olzp_enrich_inbox', array() );
 		$skip  = is_array( $inbox ) && $inbox ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', array_keys( $inbox ) ) ) . ')' : '';
 		$t     = olzp_table( 'prospects' );
-		$rows  = $wpdb->get_results( "SELECT id, name, city, country, enrich_tries FROM $t WHERE " . olzp_enrich_where() . "$skip ORDER BY ( enriched_at IS NULL ) DESC, score DESC, reviews DESC LIMIT 8", ARRAY_A );
+		$rows  = $wpdb->get_results( "SELECT id, name, city, country, enrich_tries FROM $t WHERE " . olzp_enrich_where() . "$skip ORDER BY ( enriched_at IS NULL ) DESC, score DESC, reviews DESC LIMIT 15", ARRAY_A );
 		if ( ! $rows ) {
 			return null;
 		}

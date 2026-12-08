@@ -42,10 +42,6 @@
     if (!r.end) {
       feed.scrollTop = feed.scrollHeight;
       feed.dispatchEvent(new Event('scroll'));
-      // Respaldo: a veces Maps solo carga más si la última ficha entra en pantalla.
-      if (cards.length && cards[cards.length - 1].scrollIntoView) {
-        cards[cards.length - 1].scrollIntoView(false);
-      }
     }
   } catch (e) {
     r.error = String(e);
