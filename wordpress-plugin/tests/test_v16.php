@@ -9,7 +9,7 @@ $cv = (int) $wpdb->insert_id;
 $wpdb->insert( 'wp_olzp_campaigns', array( 'name' => 'Dentistas Cali', 'keyword' => 'odontólogo', 'location' => 'Cali', 'niche' => 'odontologos', 'created_at' => olzp_now() ) );
 $cd = (int) $wpdb->insert_id;
 list( $p1 ) = olzp_upsert_prospect( array( 'dedupe_key' => 't16:1', 'source' => 'gmaps', 'name' => 'Vet Seguimiento', 'city' => 'Ibagué', 'email' => 'vet@seg.com', 'phone' => '+57 310 000 1616' ), $cv );
-list( $p2 ) = olzp_upsert_prospect( array( 'dedupe_key' => 't16:2', 'source' => 'google', 'name' => 'Dental Seguimiento', 'city' => 'Cali', 'email' => 'dent@seg.com' ), $cd );
+list( $p2 ) = olzp_upsert_prospect( array( 'dedupe_key' => 't16:2', 'source' => 'google', 'name' => 'Dental Seguimiento', 'city' => 'Cali', 'email' => 'dent@segdental.com' ), $cd );
 ok( false !== strpos( $wpdb->get_var( "SELECT info FROM wp_olzp_events WHERE prospect_id = $p1 AND type = 'encontrado'" ), 'Google Maps' ), 'evento: encontrado y dónde' );
 foreach ( array( $p1, $p2 ) as $pid ) {
 	olzp_update_prospect( $pid, array( 'status' => 'escaneado', 'score' => 70, 'issues' => '[{"code":"sin_web","data":[]}]', 'audit_at' => olzp_now(), 'scanned_at' => olzp_now() ) );

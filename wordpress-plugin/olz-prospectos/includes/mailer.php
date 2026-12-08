@@ -184,6 +184,92 @@ if ( ! function_exists( 'olzp_campaign_allows' ) ) {
 	}
 }
 
+if ( ! function_exists( 'olzp_already_emailed' ) ) {
+	/**
+	 * ¿Ya le escribimos a este negocio, aunque haya vuelto a salir en otra búsqueda como otro registro?
+	 * Mira los correos enviados o en cola: mismo correo, mismo dominio de correo propio (info@ y ventas@ de la
+	 * misma empresa), misma web o mismo teléfono. Devuelve el id del prospecto que ya recibió correo, o 0.
+	 * Escribirle dos veces a la misma empresa es lo que más rápido lleva a spam.
+	 */
+	function olzp_already_emailed( $p ) {
+		global $wpdb;
+		$t     = olzp_table( 'prospects' );
+		$q     = olzp_table( 'queue' );
+		$email = strtolower( trim( (string) $p['email'] ) );
+		$id    = (int) $p['id'];
+		$sent  = "EXISTS ( SELECT 1 FROM $q qq WHERE qq.prospect_id = p.id AND qq.channel = 'email' AND qq.status IN ('pendiente','aprobado','enviado') )";
+		// El mismo registro ya recibió el primer correo (por ejemplo, si se reinició su estado).
+		if ( $id && $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $q WHERE prospect_id = %d AND step = 1 AND status = 'enviado'", $id ) ) ) {
+			return $id;
+		}
+		if ( '' !== $email ) {
+			$other = (int) $wpdb->get_var( $wpdb->prepare( "SELECT p.id FROM $t p WHERE LOWER(p.email) = %s AND p.id <> %d AND $sent LIMIT 1", $email, $id ) );
+			if ( $other ) {
+				return $other;
+			}
+			$edom = substr( strrchr( $email, '@' ), 1 );
+			if ( $edom && ! olzp_free_mail_domain( $edom ) ) {
+				$other = (int) $wpdb->get_var( $wpdb->prepare( "SELECT p.id FROM $t p WHERE LOWER(p.email) LIKE %s AND p.id <> %d AND $sent LIMIT 1", '%@' . $wpdb->esc_like( $edom ), $id ) );
+				if ( $other ) {
+					return $other;
+				}
+			}
+		}
+		$dom = (string) $p['domain'];
+		if ( '' !== $dom && ! olzp_is_social_domain( $dom ) ) {
+			$other = (int) $wpdb->get_var( $wpdb->prepare( "SELECT p.id FROM $t p WHERE p.domain = %s AND p.id <> %d AND $sent LIMIT 1", $dom, $id ) );
+			if ( $other ) {
+				return $other;
+			}
+		}
+		$digits = olzp_normalize_phone( (string) $p['phone'] );
+		if ( strlen( $digits ) >= 7 ) {
+			$other = (int) $wpdb->get_var( $wpdb->prepare( "SELECT p.id FROM $t p WHERE p.id <> %d AND REPLACE(REPLACE(REPLACE(REPLACE(p.phone,' ',''),'-',''),'+',''),'(','') LIKE %s AND $sent LIMIT 1", $id, '%' . $wpdb->esc_like( substr( $digits, -9 ) ) ) );
+			if ( $other ) {
+				return $other;
+			}
+		}
+		return 0;
+	}
+}
+
+if ( ! function_exists( 'olzp_already_emailed_sent' ) ) {
+	/** Como olzp_already_emailed, pero solo cuenta correos ya enviados a OTRO registro (para revisar justo antes de enviar). */
+	function olzp_already_emailed_sent( $p, $item_id ) {
+		global $wpdb;
+		$t     = olzp_table( 'prospects' );
+		$q     = olzp_table( 'queue' );
+		$id    = (int) $p['id'];
+		$email = strtolower( trim( (string) $p['email'] ) );
+		$sent  = "EXISTS ( SELECT 1 FROM $q qq WHERE qq.prospect_id = p.id AND qq.channel = 'email' AND qq.status = 'enviado' )";
+		$where = array();
+		$args  = array();
+		if ( '' !== $email ) {
+			$where[] = 'LOWER(p.email) = %s';
+			$args[]  = $email;
+			$edom    = substr( strrchr( $email, '@' ), 1 );
+			if ( $edom && ! olzp_free_mail_domain( $edom ) ) {
+				$where[] = 'LOWER(p.email) LIKE %s';
+				$args[]  = '%@' . $wpdb->esc_like( $edom );
+			}
+		}
+		if ( '' !== (string) $p['domain'] && ! olzp_is_social_domain( (string) $p['domain'] ) ) {
+			$where[] = 'p.domain = %s';
+			$args[]  = (string) $p['domain'];
+		}
+		$digits = olzp_normalize_phone( (string) $p['phone'] );
+		if ( strlen( $digits ) >= 7 ) {
+			$where[] = "REPLACE(REPLACE(REPLACE(REPLACE(p.phone,' ',''),'-',''),'+',''),'(','') LIKE %s";
+			$args[]  = '%' . $wpdb->esc_like( substr( $digits, -9 ) );
+		}
+		if ( ! $where ) {
+			return 0;
+		}
+		$args[] = $id;
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT p.id FROM $t p WHERE ( " . implode( ' OR ', $where ) . " ) AND p.id <> %d AND $sent LIMIT 1", $args ) );
+	}
+}
+
 if ( ! function_exists( 'olzp_enqueue_prospect' ) ) {
 	/**
 	 * Mete el primer correo en la cola. $force ignora la puntuación mínima y la campaña.
@@ -208,10 +294,11 @@ if ( ! function_exists( 'olzp_enqueue_prospect' ) ) {
 		if ( $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $q WHERE prospect_id = %d AND status IN ('pendiente','aprobado','enviado')", $id ) ) ) {
 			return new WP_Error( 'olzp_dup', 'Ya tiene un correo en cola.' );
 		}
-		$t     = olzp_table( 'prospects' );
-		$taken = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE email = %s AND id <> %d AND status IN ('en_cola','contactado','respondio','cliente')", $p['email'], $id ) );
+		$taken = olzp_already_emailed( $p );
 		if ( $taken ) {
-			return new WP_Error( 'olzp_dup_email', 'Otro prospecto con ese correo ya fue contactado.' );
+			olzp_update_prospect( $id, array( 'status' => 'descartado' ) );
+			olzp_event( $id, 'nota', 'No se le escribe: ya recibió correo como «' . (string) $wpdb->get_var( $wpdb->prepare( 'SELECT name FROM ' . olzp_table( 'prospects' ) . ' WHERE id = %d', $taken ) ) . '» (#' . $taken . ')' );
+			return new WP_Error( 'olzp_dup_email', 'Ya se le escribió a este negocio (mismo correo, web o teléfono).' );
 		}
 		if ( ! $force && ( ! olzp_campaign_allows( $p ) || (int) $p['score'] < (int) olzp_setting( 'min_score' ) ) ) {
 			return new WP_Error( 'olzp_filter', 'No cumple los filtros de la campaña.' );
@@ -270,7 +357,7 @@ if ( ! function_exists( 'olzp_auto_enqueue' ) ) {
 					olzp_update_prospect( $id, array( 'status' => 'correo_invalido' ) );
 				} elseif ( 'olzp_dup' === $r->get_error_code() ) {
 					olzp_update_prospect( $id, array( 'status' => 'en_cola' ) );
-				} elseif ( in_array( $r->get_error_code(), array( 'olzp_filter', 'olzp_dup_email', 'olzp_nothing' ), true ) ) {
+				} elseif ( in_array( $r->get_error_code(), array( 'olzp_filter', 'olzp_nothing' ), true ) ) {
 					olzp_update_prospect( $id, array( 'status' => 'sin_oportunidad' ) );
 				}
 			} else {
@@ -389,6 +476,25 @@ if ( ! function_exists( 'olzp_send_item' ) ) {
 		if ( ! $p || in_array( $p['status'], array( 'respondio', 'cliente', 'baja', 'rebote', 'descartado' ), true ) || olzp_is_suppressed( $p['email'] ) ) {
 			$wpdb->update( $q, array( 'status' => 'cancelado', 'error' => 'Prospecto excluido antes del envío' ), array( 'id' => $item['id'] ) );
 			return false;
+		}
+		if ( 1 === (int) $item['step'] ) {
+			// Última revisión antes de enviar: si otro registro del mismo negocio ya recibió correo, no se repite.
+			$q_self = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $q WHERE prospect_id = %d AND step = 1 AND status = 'enviado' AND id <> %d", $p['id'], $item['id'] ) );
+			$p_chk  = $p;
+			$other  = 0;
+			if ( ! $q_self ) {
+				$p_chk['id'] = $p['id'];
+				$other       = olzp_already_emailed_sent( $p_chk, (int) $item['id'] );
+			}
+			if ( $q_self || $other ) {
+				$wpdb->update( $q, array( 'status' => 'cancelado', 'error' => 'Duplicado: a este negocio ya se le escribió' ), array( 'id' => $item['id'] ) );
+				$wpdb->query( $wpdb->prepare( "UPDATE $q SET status = 'cancelado', error = 'Duplicado' WHERE prospect_id = %d AND status IN ('pendiente','aprobado')", $p['id'] ) );
+				if ( ! $q_self ) {
+					olzp_update_prospect( $p['id'], array( 'status' => 'descartado' ) );
+				}
+				olzp_log( 'No se envió a ' . $p['name'] . ' (' . $p['email'] . '): ya se le había escrito.' );
+				return false;
+			}
 		}
 		if ( ! olzp_email_domain_ok( $p['email'] ) ) {
 			olzp_stop_prospect( $p['id'], 'correo_invalido' );

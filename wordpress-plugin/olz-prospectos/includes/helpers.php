@@ -624,7 +624,12 @@ if ( ! function_exists( 'olzp_extract_emails' ) ) {
 
 if ( ! function_exists( 'olzp_free_mail_domain' ) ) {
 	function olzp_free_mail_domain( $d ) {
-		return in_array( strtolower( (string) $d ), array( 'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.es', 'icloud.com', 'live.com', 'msn.com', 'hotmail.es', 'outlook.es', 'protonmail.com', 'aol.com', 'yahoo.com.co', 'yahoo.com.mx', 'live.com.mx', 'hotmail.com.co' ), true );
+		$d = strtolower( (string) $d );
+		// Correos de proveedores de internet que usan muchos negocios distintos (UNE, ETB, Emcali, CANTV…).
+		if ( preg_match( '/\.net\.(co|ve|pa|mx|pe|ec)$|(^|\.)cantv\.net$|(^|\.)une\.net\.co$/', $d ) ) {
+			return true;
+		}
+		return in_array( $d, array( 'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.es', 'icloud.com', 'live.com', 'msn.com', 'hotmail.es', 'outlook.es', 'protonmail.com', 'aol.com', 'yahoo.com.co', 'yahoo.com.mx', 'live.com.mx', 'hotmail.com.co' ), true );
 	}
 }
 
