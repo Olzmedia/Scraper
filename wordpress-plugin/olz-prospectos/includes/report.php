@@ -32,6 +32,20 @@ if ( ! function_exists( 'olzp_campaign_scores' ) ) {
 	}
 }
 
+if ( ! function_exists( 'olzp_campaign_email_yield' ) ) {
+	/** Por campaña: [negocios encontrados, cuántos con correo, % con correo] (últimos N días). */
+	function olzp_campaign_email_yield( $days = 60 ) {
+		global $wpdb;
+		$t     = olzp_table( 'prospects' );
+		$since = gmdate( 'Y-m-d H:i:s', strtotime( olzp_now() ) - (int) $days * DAY_IN_SECONDS );
+		$out   = array();
+		foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT campaign_id, COUNT(*) AS n, SUM(CASE WHEN email <> '' THEN 1 ELSE 0 END) AS e FROM $t WHERE campaign_id > 0 AND created_at >= %s GROUP BY campaign_id", $since ), ARRAY_A ) as $r ) {
+			$out[ (int) $r['campaign_id'] ] = array( (int) $r['n'], (int) $r['e'], $r['n'] ? (int) round( 100 * $r['e'] / $r['n'] ) : 0 );
+		}
+		return $out;
+	}
+}
+
 if ( ! function_exists( 'olzp_focus_order' ) ) {
 	/**
 	 * Ordena las campañas para el teléfono: primero las que más responden; las nuevas (sin datos) en medio;
@@ -42,9 +56,17 @@ if ( ! function_exists( 'olzp_focus_order' ) ) {
 			return $rows;
 		}
 		$sc  = olzp_campaign_scores();
-		$val = function ( $c ) use ( $sc ) {
+		$ey  = olzp_campaign_email_yield();
+		$val = function ( $c ) use ( $sc, $ey ) {
 			$id = (int) $c['id'];
 			if ( ! isset( $sc[ $id ] ) || $sc[ $id ][0] < 15 ) {
+				// Aún sin respuestas que medir: manda cuántos negocios traen correo (sin correo no hay a quién escribir).
+				if ( isset( $ey[ $id ] ) && $ey[ $id ][0] >= 40 ) {
+					if ( $ey[ $id ][0] >= 80 && $ey[ $id ][2] < 3 ) {
+						return -0.5;
+					}
+					return 0.03 + min( 0.05, $ey[ $id ][2] / 400 );
+				}
 				return 0.05; // Sin datos suficientes: le damos una oportunidad.
 			}
 			if ( $sc[ $id ][0] >= 40 && 0 === $sc[ $id ][1] ) {
@@ -133,6 +155,25 @@ if ( ! function_exists( 'olzp_weekly_report' ) ) {
 					$tips[] = '«' . $cp['name'] . '»: ' . $cp['sent'] . ' contactados y nadie respondió. El teléfono la deja de último; considera pausarla.';
 				}
 			}
+		}
+		$ey    = olzp_campaign_email_yield( 30 );
+		$names = array();
+		foreach ( $wpdb->get_results( 'SELECT id, name FROM ' . olzp_table( 'campaigns' ), ARRAY_A ) as $cp ) {
+			$names[ (int) $cp['id'] ] = (string) $cp['name'];
+		}
+		$good = array();
+		foreach ( $ey as $cid => $y ) {
+			if ( ! isset( $names[ $cid ] ) || $y[0] < 80 ) {
+				continue;
+			}
+			if ( $y[2] < 3 ) {
+				$tips[] = '«' . $names[ $cid ] . '»: de ' . $y[0] . ' negocios solo ' . $y[1] . ' tienen correo (' . $y[2] . ' %). El teléfono la deja para después; sirve más para WhatsApp.';
+			} elseif ( $y[2] >= 15 ) {
+				$good[] = '«' . $names[ $cid ] . '» (' . $y[2] . ' %)';
+			}
+		}
+		if ( $good ) {
+			$tips[] = 'Los nichos que más correos dan: ' . implode( ', ', array_slice( $good, 0, 3 ) ) . '. Repítelos en otras ciudades.';
 		}
 		if ( $totals['enviados'] >= 50 && $totals['abiertos'] < $totals['enviados'] * 0.15 ) {
 			$tips[] = 'Pocos abren los correos (' . (int) round( 100 * $totals['abiertos'] / max( 1, $totals['enviados'] ) ) . ' %): puede que estén llegando a spam. Revisa los buzones y el dominio en Ajustes → Envío.';

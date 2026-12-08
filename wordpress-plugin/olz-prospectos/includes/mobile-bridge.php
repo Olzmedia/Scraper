@@ -171,7 +171,7 @@ if ( ! function_exists( 'olzp_mobile_next_enrich' ) ) {
 		$inbox = get_option( 'olzp_enrich_inbox', array() );
 		$skip  = is_array( $inbox ) && $inbox ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', array_keys( $inbox ) ) ) . ')' : '';
 		$t     = olzp_table( 'prospects' );
-		$rows  = $wpdb->get_results( "SELECT id, name, city, country FROM $t WHERE enriched_at IS NULL AND status IN ('sin_contacto','correo_invalido')$skip ORDER BY score DESC, reviews DESC LIMIT 8", ARRAY_A );
+		$rows  = $wpdb->get_results( "SELECT id, name, city, country, enrich_tries FROM $t WHERE " . olzp_enrich_where() . "$skip ORDER BY ( enriched_at IS NULL ) DESC, score DESC, reviews DESC LIMIT 8", ARRAY_A );
 		if ( ! $rows ) {
 			return null;
 		}
@@ -179,7 +179,7 @@ if ( ! function_exists( 'olzp_mobile_next_enrich' ) ) {
 		foreach ( $rows as $r ) {
 			$items[] = array(
 				'pid' => (int) $r['id'],
-				'q'   => trim( '"' . $r['name'] . '" ' . $r['city'] . ' correo contacto' ),
+				'q'   => olzp_enrich_query( $r, (int) $r['enrich_tries'] ),
 				'gl'  => olzp_country_gl( $r['country'] ),
 			);
 		}

@@ -11,12 +11,12 @@ if ( ! function_exists( 'olzp_default_templates' ) ) {
 	function olzp_default_templates() {
 		return array(
 			'sin_web_subject'   => '{nombre}: una idea para que más clientes lo encuentren en {ciudad}',
-			'sin_web_body'      => "Hola, equipo de {nombre}:\n\nSoy {remitente}, de OLZ Media, un estudio de desarrollo web. Buscando {rubro_lc} en {ciudad} encontré su negocio en Google Maps{con_resenas} y noté que todavía no tiene página web propia.\n\n{parrafo_rubro}\n\nLe preparé sin costo una muestra de cómo podría verse su web y lo que está dejando pasar:\n\n{auditoria}\n\nSi le interesa, le respondo cualquier duda por aquí o por WhatsApp. Sin compromiso.\n\nSaludos,\n{firma}",
+			'sin_web_body'      => "Hola, equipo de {nombre}:\n\nSoy {remitente}, de OLZ Media, un estudio de desarrollo web. Buscando {rubro_lc} en {ciudad} encontré su negocio en Google Maps{con_resenas} y noté que todavía no tiene página web propia.\n\n{parrafo_rubro}\n\nLe preparé una muestra de cómo podría verse su web y lo que hoy está dejando pasar:\n\n{auditoria}\n\nSi le interesa, le respondo cualquier duda por aquí o por WhatsApp. Sin compromiso.\n\nSaludos,\n{firma}",
 			'problemas_subject' => '{nombre}: revisé su web y encontré {num_problemas} puntos para mejorar',
 			'problemas_body'    => "Hola, equipo de {nombre}:\n\nSoy {remitente}, de OLZ Media. Revisé {web} como lo haría un cliente desde el celular y encontré esto:\n\n{problemas}\n\nSon detalles que hacen que Google la muestre menos y que algunos visitantes se vayan antes de contactarlos. {parrafo_rubro} En el diagnóstico completo está todo el detalle, con capturas de su web y cómo está frente a su competencia:\n\n{auditoria}\n\nSi quiere, lo revisamos juntos en una llamada de 15 minutos. Sin compromiso.\n\nSaludos,\n{firma}",
 			'caida_subject'     => '{nombre}: su web {web} no está funcionando bien',
 			'sin_web_subject_b' => '¿Cómo lo encuentran sus clientes en Google, {nombre}?',
-			'problemas_subject_b' => 'Diagnóstico gratis de {web}',
+			'problemas_subject_b' => '{nombre}: revisé {web} desde el celular',
 			'caida_subject_b'   => '{nombre}: hay un problema con {web}',
 			'caida_body'        => "Hola, equipo de {nombre}:\n\nSoy {remitente}, de OLZ Media. Intenté entrar a {web} y encontré un problema que conviene resolver pronto:\n\n{problemas}\n\nMientras siga así, quienes lo buscan en Google no pueden ver su información. Le dejo el detalle aquí:\n\n{auditoria}\n\nSi me responde, le explico exactamente qué hay que hacer, aunque decida resolverlo con otra persona.\n\nSaludos,\n{firma}",
 			'seg1_subject'      => 'Re: {asunto}',
@@ -212,6 +212,18 @@ if ( ! function_exists( 'olzp_upgrade_templates_v4' ) ) {
 	/** 1.11: el texto antes del botón ya no repite lo que se ve en el correo. */
 	function olzp_upgrade_templates_v4() {
 		return olzp_upgrade_templates( array( 'problemas_body' => 'e34d008bc8ded0c2429387a9cbcabc23' ) );
+	}
+}
+
+if ( ! function_exists( 'olzp_upgrade_templates_v5' ) ) {
+	/** 1.14: sin palabras que mandan a spam («gratis», «sin costo») en el primer correo y su asunto B. */
+	function olzp_upgrade_templates_v5() {
+		return olzp_upgrade_templates(
+			array(
+				'sin_web_body'        => '6eb4a94b180722c43c3567a1997bb900',
+				'problemas_subject_b' => 'f5c0d60194489199d9508b6f88cf35f0',
+			)
+		);
 	}
 }
 
@@ -479,14 +491,102 @@ if ( ! function_exists( 'olzp_email_domain_ok' ) ) {
 	}
 }
 
+if ( ! function_exists( 'olzp_cf_decode' ) ) {
+	/** Decodifica la protección de correos de Cloudflare (data-cfemail / email-protection#…). */
+	function olzp_cf_decode( $hex ) {
+		$hex = strtolower( (string) $hex );
+		if ( strlen( $hex ) < 4 || strlen( $hex ) % 2 || ! ctype_xdigit( $hex ) ) {
+			return '';
+		}
+		$key = hexdec( substr( $hex, 0, 2 ) );
+		$out = '';
+		for ( $i = 2; $i < strlen( $hex ); $i += 2 ) {
+			$out .= chr( hexdec( substr( $hex, $i, 2 ) ) ^ $key );
+		}
+		return false !== strpos( $out, '@' ) ? $out : '';
+	}
+}
+
+if ( ! function_exists( 'olzp_email_fix_tld' ) ) {
+	/**
+	 * Arregla correos pegados al texto siguiente: «ventas@negocio.comTeléfono» → ventas@negocio.com.
+	 */
+	function olzp_email_fix_tld( $e ) {
+		$at = strrpos( $e, '@' );
+		if ( false === $at ) {
+			return $e;
+		}
+		$labels = explode( '.', substr( $e, $at + 1 ) );
+		$last   = end( $labels );
+		$known  = array( 'com', 'net', 'org', 'edu', 'gov', 'info', 'biz', 'co', 'mx', 'es', 've', 'pe', 'cl', 'ar', 'ec', 'uy', 'py', 'bo', 'pa', 'cr', 'do', 'gt', 'hn', 'sv', 'ni', 'cu', 'pr', 'us', 'ca', 'br', 'it', 'fr', 'de', 'uk', 'io', 'app', 'online', 'store', 'shop', 'site', 'tech', 'pro', 'med', 'salud', 'travel', 'tv', 'me', 'ws', 'cc', 'mil', 'int' );
+		if ( in_array( $last, $known, true ) || strlen( $last ) <= 2 ) {
+			return $e;
+		}
+		usort(
+			$known,
+			function ( $a, $b ) {
+				return strlen( $b ) - strlen( $a );
+			}
+		);
+		foreach ( $known as $k ) {
+			if ( 0 === strpos( $last, $k ) && strlen( $last ) > strlen( $k ) ) {
+				$labels[ count( $labels ) - 1 ] = $k;
+				return substr( $e, 0, $at + 1 ) . implode( '.', $labels );
+			}
+		}
+		return $e;
+	}
+}
+
+if ( ! function_exists( 'olzp_email_is_junk' ) ) {
+	/** Correos que no sirven para prospectar: ejemplos, sistemas, judiciales, hojas de vida, facturación. */
+	function olzp_email_is_junk( $e ) {
+		$e = strtolower( (string) $e );
+		if ( ! filter_var( $e, FILTER_VALIDATE_EMAIL ) || preg_match( '/\.(png|jpe?g|gif|webp|svg|css|js|ico|bmp|avif|woff2?|ttf|mp4|pdf)$/', $e ) ) {
+			return true;
+		}
+		list( $local, $dom ) = explode( '@', $e, 2 );
+		// Dominios de ejemplo (exactos) y de sistemas o proveedores (si aparecen en cualquier parte).
+		if ( in_array( $dom, array( 'example.com', 'example.org', 'domain.com', 'tudominio.com', 'sudominio.com', 'midominio.com', 'dominio.com', 'yourdomain.com', 'ejemplo.com', 'empresa.com', 'tuempresa.com', 'suempresa.com', 'yourcompany.com', 'company.com', 'website.com', 'mysite.com', 'site.com', 'test.com', 'email.com', 'correo.com', 'mail.com', 'tunegocio.com' ), true ) ) {
+			return true;
+		}
+		foreach ( array( 'sentry', 'wixpress', '@2x', 'godaddy', 'wordpress.org', 'wordpress.com', 'schema.org', 'w3.org', 'ingest.', 'mailchimp', 'sendgrid', 'hubspot', 'example.', 'tudominio', 'yourdomain' ) as $bp ) {
+			if ( false !== strpos( $e, $bp ) ) {
+				return true;
+			}
+		}
+		if ( preg_match( '/^(no-?reply|do-?not-?reply|noresponder|mailer-daemon|postmaster|abuse|tuemail|tucorreo|tunombre|youremail|yourname|your\.?name|nombre|usuario|user|username|test|ejemplo|example|email|correo|xxx+|name)$/', $local ) ) {
+			return true;
+		}
+		// Buzones que no son para ventas (y donde escribir publicidad cae mal).
+		if ( preg_match( '/judicial|hojas?\.?de\.?vida|^hv$|empleo|trabaja|rrhh|recursoshumanos|talento\.?humano|seleccion|factura|facturacion|recepcion\.?fe|nomina|tesoreria|cartera|proveedores|licitaciones/', $local ) ) {
+			return true;
+		}
+		return false;
+	}
+}
+
 if ( ! function_exists( 'olzp_extract_emails' ) ) {
 	/**
-	 * Extrae correos válidos de un HTML. Prioriza los del mismo dominio.
+	 * Extrae correos válidos de un HTML (también ofuscados o protegidos por Cloudflare). Prioriza los del mismo dominio.
 	 */
 	function olzp_extract_emails( $html, $domain = '' ) {
-		$html  = html_entity_decode( (string) $html, ENT_QUOTES, 'UTF-8' );
-		$html  = str_ireplace( array( '[at]', '(at)', ' arroba ' ), '@', $html );
+		$html  = (string) $html;
 		$found = array();
+		if ( preg_match_all( '/data-cfemail=["\']([0-9a-f]+)["\']|email-protection#([0-9a-f]+)/i', $html, $m, PREG_SET_ORDER ) ) {
+			foreach ( $m as $row ) {
+				$dec = olzp_cf_decode( '' !== $row[1] ? $row[1] : ( isset( $row[2] ) ? $row[2] : '' ) );
+				if ( $dec ) {
+					$found[] = $dec;
+				}
+			}
+		}
+		$html = str_ireplace( array( '\\u0040', '\\x40', '%40', '&#64;', '&#x40;', '&commat;' ), '@', $html );
+		$html = preg_replace( '/\\\\u00[0-9a-f]{2}|\\\\x[0-9a-f]{2}|\\\\[nrt\/]/i', ' ', $html );
+		$html = html_entity_decode( $html, ENT_QUOTES, 'UTF-8' );
+		$html = preg_replace( '/\s*[\[\(\{<]\s*(?:at|arroba|@)\s*[\]\)\}>]\s*/i', '@', $html );
+		$html = preg_replace( '/\s+arroba\s+/i', '@', $html );
+		$html = preg_replace( '/\s*[\[\(\{]\s*(?:dot|punto)\s*[\]\)\}]\s*/i', '.', $html );
 		if ( preg_match_all( '/mailto:([^"\'?<>\s]+)/i', $html, $m ) ) {
 			foreach ( $m[1] as $e ) {
 				$found[] = rawurldecode( $e );
@@ -495,22 +595,12 @@ if ( ! function_exists( 'olzp_extract_emails' ) ) {
 		if ( preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,24}/i', $html, $m ) ) {
 			$found = array_merge( $found, $m[0] );
 		}
-		$bad_ext   = '/\.(png|jpe?g|gif|webp|svg|css|js|ico|bmp)$/i';
-		$bad_parts = array( 'example.', 'sentry', 'wixpress', 'domain.com', 'tudominio', 'yourdomain', 'email.com', 'correo.com', 'sudominio', '@2x', 'godaddy', 'noreply', 'no-reply', 'wordpress.org', 'schema.org' );
-		$clean     = array();
+		$clean = array();
 		foreach ( $found as $e ) {
 			$e = strtolower( trim( $e, " .;,:\t\n\r\"'" ) );
-			if ( ! filter_var( $e, FILTER_VALIDATE_EMAIL ) || preg_match( $bad_ext, $e ) ) {
-				continue;
-			}
-			$skip = false;
-			foreach ( $bad_parts as $bp ) {
-				if ( false !== strpos( $e, $bp ) ) {
-					$skip = true;
-					break;
-				}
-			}
-			if ( ! $skip ) {
+			$e = preg_replace( '/^(u00[0-9a-f]{2})+/', '', $e );
+			$e = olzp_email_fix_tld( $e );
+			if ( ! olzp_email_is_junk( $e ) ) {
 				$clean[ $e ] = true;
 			}
 		}
@@ -527,6 +617,12 @@ if ( ! function_exists( 'olzp_extract_emails' ) ) {
 	}
 }
 
+if ( ! function_exists( 'olzp_free_mail_domain' ) ) {
+	function olzp_free_mail_domain( $d ) {
+		return in_array( strtolower( (string) $d ), array( 'gmail.com', 'hotmail.com', 'outlook.com', 'yahoo.com', 'yahoo.es', 'icloud.com', 'live.com', 'msn.com', 'hotmail.es', 'outlook.es', 'protonmail.com', 'aol.com', 'yahoo.com.co', 'yahoo.com.mx', 'live.com.mx', 'hotmail.com.co' ), true );
+	}
+}
+
 if ( ! function_exists( 'olzp_email_rank' ) ) {
 	function olzp_email_rank( $email, $domain ) {
 		$rank  = 0;
@@ -535,11 +631,30 @@ if ( ! function_exists( 'olzp_email_rank' ) ) {
 		$user  = $parts[0];
 		if ( $host === $domain || substr( $host, -strlen( '.' . $domain ) ) === '.' . $domain ) {
 			$rank += 10;
+		} elseif ( olzp_free_mail_domain( $host ) ) {
+			$rank += 2; // Muchos negocios atienden desde Gmail o Hotmail.
+		} else {
+			$rank -= 4; // Otro dominio: puede ser de la agencia que hizo la web o de un aliado.
 		}
-		if ( preg_match( '/^(info|contacto|contact|hola|ventas|gerencia|admin|citas|reservas)/', $user ) ) {
+		if ( preg_match( '/^(info|contacto|contact|hola|ventas|gerencia|gerente|admin|citas|reservas|comercial|servicioalcliente|atencion|recepcion|director)/', $user ) ) {
 			$rank += 5;
+		} elseif ( preg_match( '/privacidad|datos|habeas|pqr|soporte|webmaster|sistemas|marketing|prensa|compras/', $user ) ) {
+			$rank -= 3;
 		}
 		return $rank;
+	}
+}
+
+if ( ! function_exists( 'olzp_email_is_credit' ) ) {
+	/** ¿El correo es de quien hizo la web («Diseñado por…»)? Ese no es el del negocio. */
+	function olzp_email_is_credit( $html, $email ) {
+		$dom = substr( strrchr( (string) $email, '@' ), 1 );
+		if ( '' === $dom || olzp_free_mail_domain( $dom ) ) {
+			return false;
+		}
+		$text = strtolower( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $html ) ) );
+		$q    = preg_quote( strtolower( $email ), '/' );
+		return (bool) preg_match( '/(desarrollad[oa]|diseñad[oa]|disenad[oa]|powered|hecho por|creado por|design(ed)? by|developed by|desarrollo web|diseño web|agencia)[^.]{0,80}' . $q . '|' . $q . '[^.]{0,30}(diseño web|desarrollo web|agencia)/u', $text );
 	}
 }
 

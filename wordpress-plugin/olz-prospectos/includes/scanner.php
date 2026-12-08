@@ -192,29 +192,43 @@ if ( ! function_exists( 'olzp_major_minor' ) ) {
 
 if ( ! function_exists( 'olzp_find_contact_links' ) ) {
 	/**
-	 * Enlaces a páginas de contacto dentro del mismo sitio.
+	 * Páginas internas donde suele estar el correo, en orden: contacto, nosotros/sedes y política de datos
+	 * (en Colombia la política de tratamiento de datos siempre trae un correo).
 	 */
-	function olzp_find_contact_links( $html, $base_url ) {
-		$links = array();
+	function olzp_find_contact_links( $html, $base_url, $max = 4 ) {
 		if ( ! preg_match_all( '/<a[^>]+href=["\']([^"\'#]+)["\'][^>]*>(.*?)<\/a>/is', (string) $html, $m, PREG_SET_ORDER ) ) {
-			return $links;
+			return array();
 		}
+		$groups    = array(
+			1 => '/contact|contacto|cont[aá]ctenos|cont[aá]ctanos|escr[ií]benos|escribenos|cotiza|agenda|citas|reserva/i',
+			2 => '/nosotros|about|qui[eé]nes|quienes-somos|sedes|ubicaci[oó]n|ubicacion|equipo/i',
+			3 => '/privacidad|privacy|tratamiento|datos-personales|datos personales|habeas|aviso-legal|aviso legal|legal|t[eé]rminos|terminos|pol[ií]tica/i',
+		);
 		$base_host = olzp_normalize_domain( $base_url );
+		$found     = array();
 		foreach ( $m as $row ) {
 			$href = trim( $row[1] );
 			$text = strtolower( strip_tags( $row[2] ) );
-			if ( ! preg_match( '/contact|contacto|cont[aá]ctanos|escr[ií]benos|nosotros|about/i', $href . ' ' . $text ) ) {
+			if ( preg_match( '/^(mailto|tel|javascript|whatsapp):/i', $href ) || preg_match( '/\.(pdf|jpe?g|png|zip|docx?)(\?|$)/i', $href ) ) {
 				continue;
 			}
-			if ( preg_match( '/^(mailto|tel|javascript|whatsapp):/i', $href ) ) {
+			$prio = 0;
+			foreach ( $groups as $g => $re ) {
+				if ( preg_match( $re, $href . ' ' . $text ) ) {
+					$prio = $g;
+					break;
+				}
+			}
+			if ( ! $prio ) {
 				continue;
 			}
 			$abs = olzp_absolute_url( $href, $base_url );
-			if ( $abs && olzp_normalize_domain( $abs ) === $base_host ) {
-				$links[ $abs ] = true;
+			if ( $abs && olzp_normalize_domain( $abs ) === $base_host && ! isset( $found[ $abs ] ) ) {
+				$found[ $abs ] = $prio * 100 + count( $found );
 			}
 		}
-		return array_slice( array_keys( $links ), 0, 2 );
+		asort( $found );
+		return array_slice( array_keys( $found ), 0, max( 1, (int) $max ) );
 	}
 }
 
@@ -355,12 +369,12 @@ if ( ! function_exists( 'olzp_domain_days_left' ) ) {
 }
 
 if ( ! function_exists( 'olzp_fetch' ) ) {
-	function olzp_fetch( $url, $sslverify = true ) {
+	function olzp_fetch( $url, $sslverify = true, $timeout = 20 ) {
 		$start = microtime( true );
 		$res   = wp_remote_get(
 			$url,
 			array(
-				'timeout'     => 20,
+				'timeout'     => (int) $timeout,
 				'redirection' => 5,
 				'sslverify'   => $sslverify,
 				'user-agent'  => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
@@ -489,24 +503,55 @@ if ( ! function_exists( 'olzp_scan_prospect' ) ) {
 							$rename = $brand;
 						}
 						$emails = olzp_extract_emails( $html, $domain );
+						$pages  = array( $html );
 						if ( olzp_has_contact_form( $html ) ) {
 							$form = $final_url;
 						}
-						if ( ! $emails || ! $form ) {
-							foreach ( olzp_find_contact_links( $html, $final_url ) as $link ) {
-								list( $r2 ) = olzp_fetch( $link, false );
-								if ( is_wp_error( $r2 ) ) {
+						$best = function () use ( &$emails, $domain ) {
+							return $emails && olzp_email_rank( $emails[0], $domain ) >= 10;
+						};
+						$fetched = 0;
+						if ( ! $best() || ! $form ) {
+							$links = olzp_find_contact_links( $html, $final_url, 4 );
+							if ( ! $links ) {
+								// Sin menú legible (web hecha con JavaScript): probamos las rutas de siempre.
+								$root  = preg_replace( '#^(https?://[^/]+).*$#i', '$1', $final_url );
+								$links = array( $root . '/contacto/', $root . '/contactenos/' );
+							}
+							foreach ( $links as $link ) {
+								// Basta con un correo del dominio; o con cualquiera después de revisar 2 páginas.
+								if ( ( $best() && $form ) || ( $emails && $fetched >= 2 ) || ( $best() && $fetched >= 1 ) ) {
+									break;
+								}
+								$fetched++;
+								list( $r2 ) = olzp_fetch( $link, false, 12 );
+								if ( is_wp_error( $r2 ) || (int) wp_remote_retrieve_response_code( $r2 ) >= 400 ) {
 									continue;
 								}
-								$h2 = (string) wp_remote_retrieve_body( $r2 );
-								if ( ! $emails ) {
-									$emails = olzp_extract_emails( $h2, $domain );
-								}
+								$h2      = (string) wp_remote_retrieve_body( $r2 );
+								$pages[] = $h2;
+								$emails  = array_values( array_unique( array_merge( $emails, olzp_extract_emails( $h2, $domain ) ) ) );
+								usort(
+									$emails,
+									function ( $a, $b ) use ( $domain ) {
+										return olzp_email_rank( $b, $domain ) - olzp_email_rank( $a, $domain );
+									}
+								);
 								if ( ! $form && olzp_has_contact_form( $h2 ) ) {
 									$form = $link;
 								}
 							}
 						}
+						// Fuera los correos de la agencia que hizo la web («Diseñado por…»).
+						$all    = implode( ' ', $pages );
+						$emails = array_values(
+							array_filter(
+								$emails,
+								function ( $e ) use ( $all ) {
+									return ! olzp_email_is_credit( $all, $e );
+								}
+							)
+						);
 					}
 				}
 			}

@@ -62,6 +62,7 @@ if ( ! function_exists( 'olzp_install_tables' ) ) {
 			call_at datetime NULL,
 			call_note varchar(255) NOT NULL DEFAULT '',
 			enriched_at datetime NULL,
+			enrich_tries tinyint(3) unsigned NOT NULL DEFAULT 0,
 			scanned_at datetime NULL,
 			contacted_at datetime NULL,
 			replied_at datetime NULL,
@@ -377,7 +378,7 @@ if ( ! function_exists( 'olzp_reset_all' ) ) {
 		}
 		if ( $o['settings'] ) {
 			delete_option( 'olzp_settings' );
-			update_option( 'olzp_tpl_version', '4', false );
+			update_option( 'olzp_tpl_version', '5', false );
 		}
 		olzp_log( 'Se reinició el plugin: ' . $out['prospects'] . ' prospectos y ' . $out['campaigns'] . ' campañas borrados' . ( $out['kept'] ? ', se conservó la lista de ' . $out['kept'] . ' que no quieren correos' : '' ) . ( $o['settings'] ? ', ajustes de fábrica' : '' ) . '.' );
 		return $out;

@@ -274,7 +274,7 @@ if ( ! function_exists( 'olzp_enrich_from_results' ) ) {
 			}
 			if ( '' === $out['website'] && olzp_domain_matches_name( $domain, $name ) ) {
 				$out['website'] = 'https://' . ( 0 === strpos( (string) parse_url( $link, PHP_URL_HOST ), 'www.' ) ? 'www.' : '' ) . $domain . '/';
-			} elseif ( $mentions && count( $out['pages'] ) < 2 ) {
+			} elseif ( $mentions && count( $out['pages'] ) < 3 ) {
 				$out['pages'][] = $link;
 			}
 		}
@@ -333,6 +333,35 @@ if ( ! function_exists( 'olzp_is_suppressed_soft' ) ) {
 	}
 }
 
+if ( ! function_exists( 'olzp_enrich_query' ) ) {
+	/**
+	 * Búsqueda para hallar el correo. Cada intento prueba otra cosa: 1) correo y contacto,
+	 * 2) correos de Gmail, Hotmail u Outlook que aparezcan con su nombre, 3) sus redes (Facebook, Instagram).
+	 */
+	function olzp_enrich_query( $p, $try = 0 ) {
+		$base = trim( '"' . trim( (string) $p['name'] ) . '" ' . trim( (string) $p['city'] ) );
+		switch ( (int) $try ) {
+			case 1:
+				return $base . ' "@gmail.com" OR "@hotmail.com" OR "@outlook.com" OR "@yahoo.com"';
+			case 2:
+				return $base . ' facebook OR instagram correo';
+			default:
+				return $base . ' correo contacto';
+		}
+	}
+}
+
+if ( ! function_exists( 'olzp_enrich_where' ) ) {
+	/** Negocios sin correo que toca buscar: los nuevos primero; los que ya se buscaron, otra vez a los 3 días (hasta 3 intentos). */
+	function olzp_enrich_where() {
+		global $wpdb;
+		return $wpdb->prepare(
+			"status IN ('sin_contacto','correo_invalido') AND ( enriched_at IS NULL OR ( enrich_tries BETWEEN 1 AND 2 AND enriched_at < %s ) )",
+			gmdate( 'Y-m-d H:i:s', strtotime( olzp_now() ) - 3 * DAY_IN_SECONDS )
+		);
+	}
+}
+
 if ( ! function_exists( 'olzp_enrich_prospect' ) ) {
 	/**
 	 * Busca al negocio en Google para hallar correo, web propia y redes sociales.
@@ -343,7 +372,7 @@ if ( ! function_exists( 'olzp_enrich_prospect' ) ) {
 			return false;
 		}
 		$country = $p['country'];
-		$q       = '"' . $p['name'] . '" ' . $p['city'] . ' correo contacto';
+		$q       = olzp_enrich_query( $p, isset( $p['enrich_tries'] ) ? (int) $p['enrich_tries'] : 0 );
 		olzp_live( 'enriqueciendo', 'Buscando en Google el correo de ' . $p['name'] );
 		$json = olzp_serper_request(
 			'search',
@@ -356,7 +385,7 @@ if ( ! function_exists( 'olzp_enrich_prospect' ) ) {
 		);
 		if ( is_wp_error( $json ) ) {
 			if ( 'olzp_serper_http' === $json->get_error_code() ) {
-				olzp_update_prospect( $id, array( 'enriched_at' => olzp_now() ) );
+				olzp_update_prospect( $id, array( 'enriched_at' => olzp_now(), 'enrich_tries' => ( isset( $p['enrich_tries'] ) ? (int) $p['enrich_tries'] : 0 ) + 1 ) );
 			}
 			olzp_log_once_daily( $json->get_error_code(), 'Enriquecimiento de ' . $p['name'] . ': ' . $json->get_error_message() );
 			return false;
@@ -386,7 +415,8 @@ if ( ! function_exists( 'olzp_enrich_apply' ) ) {
 		$links = json_decode( (string) $p['links'], true );
 		$links = array_values( array_unique( array_merge( is_array( $links ) ? $links : array(), $found['links'] ) ) );
 		$upd   = array(
-			'enriched_at' => olzp_now(),
+			'enriched_at'  => olzp_now(),
+			'enrich_tries' => min( 9, ( isset( $p['enrich_tries'] ) ? (int) $p['enrich_tries'] : 0 ) + 1 ),
 			'links'       => wp_json_encode( array_slice( $links, 0, 6 ) ),
 		);
 		$email = olzp_pick_email( $emails, $p, $found['website'] );
@@ -436,7 +466,7 @@ if ( ! function_exists( 'olzp_enrich_due' ) ) {
 			return $n;
 		}
 		$t   = olzp_table( 'prospects' );
-		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM $t WHERE enriched_at IS NULL AND status IN ('sin_contacto','correo_invalido') ORDER BY score DESC, reviews DESC LIMIT %d", (int) $limit ) );
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM $t WHERE " . olzp_enrich_where() . ' ORDER BY ( enriched_at IS NULL ) DESC, score DESC, reviews DESC LIMIT %d', (int) $limit ) );
 		foreach ( $ids as $id ) {
 			if ( $deadline && time() > $deadline ) {
 				break;

@@ -46,7 +46,7 @@ if ( ! function_exists( 'olzp_message_vars' ) ) {
 				'firma'         => ! empty( $s['sig_card'] ) ? '' : $s['firma'],
 				'remitente'     => trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : trim( strtok( (string) $s['firma'], "\n" ) ),
 				'rubro_lc'      => $p['category'] ? ( function_exists( 'mb_strtolower' ) ? mb_strtolower( $p['category'] ) : strtolower( $p['category'] ) ) : 'negocios',
-				'con_resenas'   => (int) $p['reviews'] > 0 ? ' (con ' . (int) $p['reviews'] . ' reseñas)' : '',
+				'con_resenas'   => (int) $p['reviews'] > 0 ? ' (con ' . ( isset( $p['rating'] ) && (float) $p['rating'] >= 4 ? str_replace( '.', ',', rtrim( rtrim( number_format( (float) $p['rating'], 1, '.', '' ), '0' ), '.' ) ) . ' estrellas y ' : '' ) . (int) $p['reviews'] . ' reseñas)' : '',
 				'parrafo_rubro' => olzp_sector_line( $p, $type ),
 				'baja'          => olzp_unsub_url( $p ),
 				'auditoria'     => ! empty( $p['id'] ) || ! empty( $p['audit_slug'] ) ? olzp_audit_url( $p ) : home_url( '/' ),
@@ -395,6 +395,12 @@ if ( ! function_exists( 'olzp_send_item' ) ) {
 		}
 		$GLOBALS['olzp_mbox'] = $mbox;
 		$unsub   = olzp_unsub_url( $p );
+		// Hilo real: los seguimientos responden al primer correo (Gmail y Outlook los agrupan, como una conversación).
+		$mdom    = substr( strrchr( $from, '@' ), 1 );
+		$msg_id  = '<olzp-' . (int) $item['id'] . '.' . substr( md5( $item['id'] . $p['id'] ), 0, 8 ) . '@' . $mdom . '>';
+		$first_q = (int) $item['step'] > 1 ? (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $q WHERE prospect_id = %d AND step = 1 AND status = 'enviado' ORDER BY id ASC LIMIT 1", $p['id'] ) ) : 0;
+		$first_s = $first_q ? (string) $wpdb->get_var( $wpdb->prepare( "SELECT sender FROM $q WHERE id = %d", $first_q ) ) : '';
+		$parent  = $first_q ? '<olzp-' . $first_q . '.' . substr( md5( $first_q . $p['id'] ), 0, 8 ) . '@' . ( $first_s ? substr( strrchr( $first_s, '@' ), 1 ) : $mdom ) . '>' : '';
 		$headers = array(
 			'Content-Type: text/html; charset=UTF-8',
 			'From: ' . wp_specialchars_decode( $s['from_name'] ) . ' <' . $from . '>',
@@ -402,14 +408,19 @@ if ( ! function_exists( 'olzp_send_item' ) ) {
 			'List-Unsubscribe: <' . $unsub . '>',
 			'List-Unsubscribe-Post: List-Unsubscribe=One-Click',
 		);
+		if ( $parent ) {
+			$headers[] = 'In-Reply-To: ' . $parent;
+			$headers[] = 'References: ' . $parent;
+		}
 
 		$error = '';
 		$fail  = function ( $wp_error ) use ( &$error ) {
 			$error = $wp_error->get_error_message();
 		};
 		$plain = olzp_email_plain( $item['body'], $p, array_merge( $s, array( '_diag' => ! empty( $s['mail_diag'] ) && 1 === (int) $item['step'] ) ) );
-		$alt   = function ( $phpmailer ) use ( $plain ) {
-			$phpmailer->AltBody = $plain;
+		$alt   = function ( $phpmailer ) use ( $plain, $msg_id ) {
+			$phpmailer->AltBody   = $plain;
+			$phpmailer->MessageID = $msg_id;
 			olzp_smtp_apply( $phpmailer );
 		};
 		olzp_live( 'enviando', 'Enviando correo ' . ( 1 === (int) $item['step'] ? 'inicial' : 'de seguimiento ' . ( (int) $item['step'] - 1 ) ) . ' a ' . $p['name'] . ' <' . $p['email'] . '>' );
@@ -417,6 +428,9 @@ if ( ! function_exists( 'olzp_send_item' ) ) {
 		add_action( 'phpmailer_init', $alt );
 		$ok = wp_mail( $p['email'], $item['subject'], olzp_email_html( $item['body'], $item, $p ), $headers );
 		remove_action( 'phpmailer_init', $alt );
+		if ( isset( $GLOBALS['phpmailer'] ) && is_object( $GLOBALS['phpmailer'] ) ) {
+			$GLOBALS['phpmailer']->MessageID = ''; // WordPress reutiliza el objeto: que el siguiente correo tenga su propio ID.
+		}
 		remove_action( 'wp_mail_failed', $fail );
 		unset( $GLOBALS['olzp_mbox'] );
 
@@ -481,7 +495,11 @@ if ( ! function_exists( 'olzp_send_due' ) ) {
 			return 0;
 		}
 		// Repartir lo que falta en los ciclos que quedan del horario (no todo a las 8 de la mañana).
-		$mins  = ( (int) olzp_setting( 'window_end' ) * 60 ) - ( (int) current_time( 'G' ) * 60 + (int) current_time( 'i' ) );
+		$end   = (int) olzp_setting( 'window_end' );
+		if ( olzp_setting( 'skip_holidays' ) && function_exists( 'olzp_law_hours' ) && ( $law = olzp_law_hours( (int) current_time( 'N' ) ) ) ) {
+			$end = min( $end, $law[1] ); // Sábado hasta las 15:00: se reparte en ese horario.
+		}
+		$mins  = ( $end * 60 ) - ( (int) current_time( 'G' ) * 60 + (int) current_time( 'i' ) );
 		$ticks = max( 1, (int) floor( $mins / 5 ) );
 		$even  = (int) ceil( $left / $ticks * 1.25 );
 		$n     = min( $left, max( 1, (int) olzp_setting( 'per_tick' ) ) );
@@ -922,16 +940,17 @@ if ( ! function_exists( 'olzp_funnel' ) ) {
 
 		$mobile_on = (bool) get_option( 'olzp_mobile_key_hash' );
 		$serper    = '' !== trim( (string) $s['serper_key'] );
-		$n         = $c( "status IN ('sin_contacto','correo_invalido') AND enriched_at IS NULL" );
+		$n         = $c( function_exists( 'olzp_enrich_where' ) ? olzp_enrich_where() : "status IN ('sin_contacto','correo_invalido') AND enriched_at IS NULL" );
 		if ( $s['enrich_enabled'] && ( $serper || $mobile_on ) ) {
-			$why = 'Se busca su correo en Google ' . ( $serper ? 'con Serper' : 'desde el teléfono (en Bing), intercalado con las búsquedas de Maps' ) . '.';
+			$why = 'Se busca su correo en Google ' . ( $serper ? 'con Serper' : 'desde el teléfono, intercalado con las búsquedas de Maps' ) . '. Hasta 3 intentos por negocio, cada uno distinto: correo y contacto, correos de Gmail/Hotmail con su nombre, y sus redes.';
 		} else {
 			$why = 'Nadie está buscando su correo: conecta el teléfono o agrega una clave de Serper en Ajustes → Fuentes.';
 		}
 		$rows[] = array( 'buscar_correo', 'Sin correo, buscándolo en Google', $n, $why, '' );
 
-		$n  = $c( "status IN ('sin_contacto','correo_invalido') AND enriched_at IS NOT NULL" );
-		$wa = $c( "status IN ('sin_contacto','correo_invalido') AND enriched_at IS NOT NULL AND phone <> ''" );
+		$done = "status IN ('sin_contacto','correo_invalido') AND enriched_at IS NOT NULL" . ( function_exists( 'olzp_enrich_where' ) ? ' AND NOT ( ' . olzp_enrich_where() . ' )' : '' );
+		$n    = $c( $done );
+		$wa   = $c( $done . " AND phone <> ''" );
 		$rows[] = array( 'whatsapp', 'Sin correo (ya se buscó): solo WhatsApp', $n, $wa . ' tienen teléfono. Escríbeles desde la app del teléfono: botón «WhatsApp de hoy» (' . (int) $s['wa_daily'] . ' por día, ya con el mensaje y su diagnóstico).', $link( 'olzp-prospectos', array( 'status' => 'sin_contacto' ) ) );
 
 		$n = $c( "status = 'sin_oportunidad'" );

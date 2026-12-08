@@ -416,6 +416,7 @@ if ( ! function_exists( 'olzp_page_campaigns' ) ) {
 				foreach ( $rows as $c ) :
 					$n_total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE campaign_id = %d", $c['id'] ) );
 					$n_cont  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE campaign_id = %d AND status IN ('contactado','respondio','cliente')", $c['id'] ) );
+					$n_mail  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM $t WHERE campaign_id = %d AND email <> ''", $c['id'] ) );
 					$state   = ! (int) $c['active'] ? 'Pausada' : ( olzp_campaign_pending( $c ) ? 'Buscando' : ( olzp_mobile_campaign_pending( $c ) ? 'Buscando en el teléfono' : 'Búsqueda completa' ) );
 					?>
 					<tr>
@@ -431,7 +432,7 @@ if ( ! function_exists( 'olzp_page_campaigns' ) ) {
 							echo esc_html( implode( ', ', array_map( function ( $s ) use ( $src_names ) { return isset( $src_names[ $s ] ) ? $src_names[ $s ] : $s; }, olzp_campaign_sources( $c ) ) ) );
 							?>
 						</td>
-						<td><a href="<?php echo esc_url( olzp_admin_url( 'olzp-prospectos', array( 'campaign' => $c['id'] ) ) ); ?>"><?php echo (int) $n_total; ?></a> · <?php echo (int) $n_cont; ?> contactados</td>
+						<td><a href="<?php echo esc_url( olzp_admin_url( 'olzp-prospectos', array( 'campaign' => $c['id'] ) ) ); ?>"><?php echo (int) $n_total; ?></a> · <?php echo (int) $n_cont; ?> contactados<br><small<?php echo $n_total >= 80 && $n_mail * 100 < $n_total * 3 ? ' style="color:#b32d2e"' : ''; ?>><?php echo (int) $n_mail; ?> con correo (<?php echo $n_total ? (int) round( 100 * $n_mail / $n_total ) : 0; ?> %)</small></td>
 						<td>
 							<?php
 							list( $pd, $pt ) = olzp_campaign_progress( $c );
