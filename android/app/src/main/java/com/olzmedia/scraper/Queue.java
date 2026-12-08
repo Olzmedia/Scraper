@@ -17,17 +17,31 @@ import java.util.List;
  * quedan aquí y se mandan después. Un negocio ya visto (mismo enlace de Maps) no se vuelve a abrir.
  */
 final class Queue extends SQLiteOpenHelper {
-    private static Queue instance;
+    /** Una cola por web: lo que se busca para Molivoco no se mezcla con lo de ilpedido u OLZ Media. */
+    private static final java.util.Map<String, Queue> BY_SITE = new java.util.HashMap<>();
 
     static synchronized Queue get(Context c) {
-        if (instance == null) {
-            instance = new Queue(c.getApplicationContext());
+        String site = Prefs.site(c);
+        Queue q = BY_SITE.get(site);
+        if (q == null) {
+            q = new Queue(c.getApplicationContext(), dbName(c, site));
+            BY_SITE.put(site, q);
         }
-        return instance;
+        return q;
     }
 
-    private Queue(Context c) {
-        super(c, "olz_queue.db", null, 1);
+    /** La primera web conserva la base de siempre; las demás tienen la suya. */
+    private static String dbName(Context c, String site) {
+        String main = Prefs.get(c).getString("queue_main", "");
+        if (main.isEmpty()) {
+            Prefs.get(c).edit().putString("queue_main", site).apply();
+            main = site;
+        }
+        return main.equals(site) ? "olz_queue.db" : "olz_queue_" + Integer.toHexString(site.hashCode()) + ".db";
+    }
+
+    private Queue(Context c, String name) {
+        super(c, name, null, 1);
     }
 
     @Override

@@ -163,8 +163,8 @@ if ( ! function_exists( 'olzp_book_gcal' ) ) {
 		$tz   = preg_match( '#^[A-Za-z]+/[A-Za-z_]+#', $tz ) ? $tz : 'America/Bogota';
 		$from = gmdate( 'Ymd\THis', strtotime( $at ) );
 		$to   = gmdate( 'Ymd\THis', strtotime( $at ) + 15 * MINUTE_IN_SECONDS );
-		$who  = trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : 'OLZ Media';
-		$text = $for_client ? 'Llamada con ' . $who . ' (OLZ Media)' : 'Llamada con ' . $p['name'];
+		$who  = trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : olzp_brand( 'name' );
+		$text = $for_client ? 'Llamada con ' . $who . ' (' . olzp_brand( 'name' ) . ')' : 'Llamada con ' . $p['name'];
 		$det  = $for_client ? 'Revisamos el diagnóstico de su web. Lo llamamos nosotros.' : trim( 'Teléfono: ' . $p['phone'] . "\n" . ( isset( $p['call_note'] ) ? $p['call_note'] : '' ) );
 		return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' . rawurlencode( $text ) . '&dates=' . $from . '/' . $to . '&ctz=' . rawurlencode( $tz ) . '&details=' . rawurlencode( $det );
 	}
@@ -257,8 +257,8 @@ if ( ! function_exists( 'olzp_render_book_page' ) ) {
 		$slug  = olzp_audit_slug( $p );
 		$post  = add_query_arg( array( 'olzp_book' => $slug, 'k' => olzp_hash( 'book' . $slug ) ), home_url( '/' ) );
 		$slots = olzp_book_slots( $p['id'] );
-		$by    = trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : 'OLZ Media';
-		$brand = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : 'OLZ Media';
+		$by    = trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : olzp_brand( 'name' );
+		$brand = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : olzp_brand( 'name' );
 		$has   = ! empty( $p['call_at'] ) && strtotime( $p['call_at'] ) > strtotime( olzp_now() );
 		$audit = ! empty( $p['audit_at'] ) ? olzp_audit_url( $p ) : '';
 		$wa    = preg_replace( '/\D/', '', (string) $s['cta_whatsapp'] );

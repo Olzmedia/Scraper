@@ -8,7 +8,7 @@ function olzp_mx_lookup( $d ) { return 'sinmx.com' !== $d; }
 function olzp_ssl_days_left( $h ) { return false !== strpos( $h, 'vieja.com' ) ? -3 : 200; }
 
 $P = OLZP_SRC . '/includes/';
-foreach ( array( 'helpers', 'db', 'locations', 'sources', 'scanner', 'audit', 'design', 'serper', 'excel', 'tracking', 'holidays', 'mailer', 'cron' ) as $f ) { require $P . $f . '.php'; }
+foreach ( array( 'brand', 'helpers', 'db', 'locations', 'sources', 'scanner', 'audit', 'design', 'serper', 'excel', 'tracking', 'holidays', 'mailer', 'cron' ) as $f ) { require $P . $f . '.php'; }
 
 $fails = 0; $n = 0;
 function ok( $cond, $msg ) { global $fails, $n; $n++; if ( ! $cond ) { $fails++; echo "FALLA: $msg\n"; } }
@@ -202,5 +202,6 @@ require __DIR__ . "/test_v1131.php";
 require __DIR__ . "/test_v1133.php";
 require __DIR__ . "/test_v1134.php";
 require __DIR__ . "/test_v1140.php";
+require __DIR__ . "/test_v1150.php";
 echo "\n$n pruebas, $fails fallas\n";
 exit( $fails ? 1 : 0 );

@@ -88,9 +88,9 @@ if ( ! function_exists( 'olzp_today_item' ) ) {
 		$name  = $p['name'];
 		$texts = array(
 			'acepto'      => 'Hola, ' . $name . '. ¡Gracias por aceptar la propuesta! Le escribo para coordinar el inicio. ¿Cuándo le queda bien una llamada corta?',
-			'recordatorio' => 'Hola, ' . $name . '. Le escribo de OLZ Media, como quedamos. ¿Tiene un momento para conversar?',
-			'respondio'   => 'Hola, ' . $name . '. Gracias por responder, le escribo de OLZ Media por el diagnóstico de su web. ¿Le parece si lo conversamos?',
-			'llamar'      => 'Hola, ' . $name . '. Le escribo de OLZ Media por el diagnóstico de su web que le envié. ¿Tiene 10 minutos para conversarlo?',
+			'recordatorio' => 'Hola, ' . $name . '. Le escribo de ' . olzp_brand( 'name' ) . ', como quedamos. ¿Tiene un momento para conversar?',
+			'respondio'   => 'Hola, ' . $name . '. Gracias por responder, le escribo de ' . olzp_brand( 'name' ) . ' ' . olzp_brand( 'about' ) . '. ¿Le parece si lo conversamos?',
+			'llamar'      => 'Hola, ' . $name . '. Le escribo de ' . olzp_brand( 'name' ) . ' ' . olzp_brand( 'about' ) . '. ¿Tiene 10 minutos para conversarlo?',
 			'seguimiento' => 'Hola, ' . $name . '. ¿Pudo revisar la propuesta que le envié? Quedo atento a cualquier duda.',
 			'whatsapp'    => '',
 		);
@@ -108,7 +108,7 @@ if ( ! function_exists( 'olzp_today_item' ) ) {
 			'email'   => (string) $p['email'],
 			'wa'      => $p['phone'] ? olzp_wa_link( $p['phone'], $text, $p['country'] ) : '',
 			'tel'     => $tel ? 'tel:' . ( 0 === strpos( $tel, '+' ) ? $tel : '+' . olzp_wa_digits( $p['phone'], $p['country'] ) ) : '',
-			'mailto'  => $p['email'] ? 'mailto:' . $p['email'] . '?subject=' . rawurlencode( 'Re: diagnóstico de ' . $name ) : '',
+			'mailto'  => $p['email'] ? 'mailto:' . $p['email'] . '?subject=' . rawurlencode( 'Re: ' . ( olzp_is_web_brand() ? 'diagnóstico de ' : olzp_brand_offer( $p )['name'] . ' para ' ) . $name ) : '',
 			'audit'   => ! empty( $p['audit_slug'] ) ? ( function_exists( 'olzp_owner_url' ) ? olzp_owner_url( olzp_audit_url( $p ) ) : olzp_audit_url( $p ) ) : '',
 			'value'   => (float) ( isset( $p['deal_value'] ) ? $p['deal_value'] : 0 ),
 			'replies' => 'respondio' === $kind && function_exists( 'olzp_quick_replies' ) ? olzp_quick_replies( $p ) : array(),

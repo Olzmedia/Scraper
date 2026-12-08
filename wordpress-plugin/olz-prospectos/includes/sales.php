@@ -116,7 +116,7 @@ if ( ! function_exists( 'olzp_page_sales' ) ) {
 							<a class="nm" href="<?php echo esc_url( olzp_admin_url( 'olzp-prospectos', array( 'ver' => $r['id'] ) ) ); ?>"><?php echo esc_html( $r['name'] ); ?></a>
 							<small><?php echo esc_html( trim( $r['category'] . ' · ' . $r['city'], ' ·' ) ); ?></small>
 							<div class="ln">
-								<?php if ( $r['phone'] ) : ?><a href="<?php echo esc_url( olzp_wa_link( $r['phone'], 'Hola, ' . $r['name'] . '. Le escribo de OLZ Media.' ) ); ?>" target="_blank" rel="noopener">WhatsApp</a><?php endif; ?>
+								<?php if ( $r['phone'] ) : ?><a href="<?php echo esc_url( olzp_wa_link( $r['phone'], 'Hola, ' . $r['name'] . '. Le escribo de ' . olzp_brand( 'name' ) . '.' ) ); ?>" target="_blank" rel="noopener">WhatsApp</a><?php endif; ?>
 								<?php if ( $r['email'] ) : ?><a href="<?php echo esc_url( 'mailto:' . $r['email'] ); ?>">Correo</a><?php endif; ?>
 							</div>
 							<label class="val">Valor <input type="text" name="value" inputmode="decimal" value="<?php echo (float) $r['deal_value'] ? esc_attr( (float) $r['deal_value'] ) : ''; ?>" placeholder="0"></label>

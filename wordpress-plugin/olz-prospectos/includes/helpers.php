@@ -9,6 +9,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! function_exists( 'olzp_default_templates' ) ) {
 	function olzp_default_templates() {
+		if ( function_exists( 'olzp_brand_key' ) && 'olzmedia' !== olzp_brand_key() ) {
+			return olzp_brand_templates( olzp_brand_key() );
+		}
 		return array(
 			'sin_web_subject'   => '{nombre}: una idea para que más clientes lo encuentren en {ciudad}',
 			'sin_web_body'      => "Hola, equipo de {nombre}:\n\nSoy {remitente}, de OLZ Media, un estudio de desarrollo web. Buscando {rubro_lc} en {ciudad} encontré su negocio en Google Maps{con_resenas} y noté que todavía no tiene página web propia.\n\n{parrafo_rubro}\n\nLe preparé una muestra de cómo podría verse su web y lo que hoy está dejando pasar:\n\n{auditoria}\n\nSi le interesa, le respondo cualquier duda por aquí o por WhatsApp. Sin compromiso.\n\nSaludos,\n{firma}",
@@ -126,7 +129,8 @@ if ( ! function_exists( 'olzp_default_settings' ) ) {
 				'portfolio'         => "Colabella Pet Club | https://colabellapetclub.com | veterinarias, spa\nImportaciones Universo | https://universoimport.com | veterinarias, ropa, ferreterias, drogueria\nADM Property Plus | https://admpropertyplus.com | inmobiliarias, constructoras, abogados, contadores\nRogstar | https://therogstar.com | ropa, muebles, ferreterias\nAjisen Ramen Panamá | https://ajisenramenpanama.com | restaurantes, cafeterias, comida_rapida, hoteles",
 				'reason_line'       => 'Le escribimos porque su negocio aparece públicamente en Google Maps. Si no le interesa, no volveremos a escribirle.',
 			),
-			olzp_default_templates()
+			olzp_default_templates(),
+			function_exists( 'olzp_brand_key' ) ? olzp_brand_settings( olzp_brand_key() ) : array()
 		);
 	}
 }
@@ -756,7 +760,11 @@ if ( ! function_exists( 'olzp_message_type' ) ) {
 				return 'caida';
 			}
 		}
-		return empty( $codes ) ? '' : 'problemas';
+		if ( empty( $codes ) ) {
+			// Molivoco e ilpedido no venden webs: un negocio con buena web también es un cliente.
+			return function_exists( 'olzp_is_web_brand' ) && ! olzp_is_web_brand() ? 'problemas' : '';
+		}
+		return 'problemas';
 	}
 }
 
@@ -907,7 +915,7 @@ if ( ! function_exists( 'olzp_notify' ) ) {
 		if ( is_email( $s['notify_email'] ) ) {
 			$body  = implode( "\n", array_filter( array_map( 'strval', $lines ) ) );
 			$body .= $link ? "\n\n" . $link : '';
-			$sent  = wp_mail( $s['notify_email'], '[OLZ Prospectos] ' . $title, $body ) || $sent;
+			$sent  = wp_mail( $s['notify_email'], '[' . olzp_brand( 'product' ) . '] ' . $title, $body ) || $sent;
 		}
 		return $sent;
 	}

@@ -1,0 +1,34 @@
+<?php
+// 1.15.0: versiones para Molivoco e ilpedido/Agenmarka.
+global $wpdb;
+$mkp = function ( $name, $cat, $issues, $extra = array() ) {
+	return array_merge( array( 'id' => 0, 'name' => $name, 'city' => 'Ibagué', 'category' => $cat, 'domain' => '', 'website' => '', 'reviews' => 40, 'rating' => '4.6', 'issues' => $issues, 'token' => 'x', 'audit_slug' => sanitize_title( $name ), 'email' => 'x@gmail.com', 'audit' => '', 'notes' => '', 'address' => '', 'phone' => '' ), $extra );
+};
+unset( $GLOBALS['olzp_settings_override'] ); $GLOBALS['_opts']['olzp_settings'] = array();
+
+$GLOBALS['olzp_brand_override'] = 'molivoco';
+$d = olzp_default_settings();
+ok( 'Molivoco' === $d['from_name'] && 0 === $d['min_score'] && 0 === $d['audit_enabled'] && false !== strpos( $d['sin_web_body'], 'Molivoco' ) && false === strpos( $d['sin_web_body'], 'OLZ Media' ), 'Molivoco: remitente, textos y sin diagnóstico de web' );
+ok( 'problemas' === olzp_message_type( array() ), 'Molivoco: un negocio con buena web también se contacta' );
+$p = $mkp( 'Café Aroma', 'Cafetería', '[]', array( 'domain' => 'cafearoma.co', 'website' => 'https://cafearoma.co' ) );
+$m = olzp_compose( $p, 1 );
+ok( $m && 'Café Aroma: su negocio ya puede aparecer en Molivoco' === $m[0] && false !== strpos( $m[1], 'https://molivoco.com/?utm_source=prospectos' ) && false !== strpos( $m[1], 'cafearoma.co' ), 'Molivoco: asunto y enlace con seguimiento: ' . ( $m ? $m[0] : '' ) );
+$h = olzp_render_email( $m[1], $p, olzp_settings_for( $p ) );
+ok( false !== strpos( $h, 'Publicar mi negocio' ) && false === strpos( $h, 'OLZ Media' ), 'Molivoco: botón «Publicar mi negocio» y nada de OLZ Media' );
+ok( 'Molivoco Prospectos' === olzp_brand( 'product' ), 'nombre del plugin en el menú' );
+
+$GLOBALS['olzp_brand_override'] = 'ilpedido';
+$r  = $mkp( 'Asadero El Llano', 'Restaurante', '[{"code":"sin_web","data":[]}]' );
+$od = $mkp( 'Odontología Sonríe', 'Odontólogo', '[{"code":"sin_web","data":[]}]' );
+$or = olzp_brand_offer( $r ); $oo = olzp_brand_offer( $od );
+ok( 'ilpedido' === $or['key'] && 'agenmarka' === $oo['key'], 'ilpedido a restaurantes, Agenmarka a odontólogos: ' . $or['key'] . '/' . $oo['key'] );
+$m1 = olzp_compose( $r, 1 ); $m2 = olzp_compose( $od, 1 );
+ok( ( false !== strpos( $m1[0], 'menú y pedidos por WhatsApp' ) || false !== strpos( $m1[0], 'recibe pedidos por WhatsApp' ) ) && false !== strpos( $m1[1], 'de ilpedido' ) && false !== strpos( $m1[1], 'https://ilpedido.com/' ), 'restaurante: correo de ilpedido (asunto A o B): ' . $m1[0] );
+ok( ( false !== strpos( $m2[0], 'citas por WhatsApp' ) || false !== strpos( $m2[0], 'recibe citas por WhatsApp' ) ) && false !== strpos( $m2[1], 'de Agenmarka' ) && false !== strpos( $m2[1], 'https://agenmarka.com/' ) && false === strpos( $m2[1], 'ilpedido' ), 'odontólogo: correo de Agenmarka sin mencionar ilpedido' );
+$so = olzp_settings_for( $od ); $sr = olzp_settings_for( $r );
+ok( 'Agenmarka' === $so['from_name'] && 'Agenmarka' === $so['brand_name'] && 'ilpedido' === $sr['from_name'], 'remitente según lo que se ofrece' );
+$m3 = olzp_compose( $od, 2, $m2[0] );
+ok( false !== strpos( $m3[1], 'Agenmarka para recibir citas' ), 'seguimiento con la misma oferta: ' . substr( $m3[1], 0, 140 ) );
+
+unset( $GLOBALS['olzp_brand_override'] );
+ok( 'OLZ Media' === olzp_default_settings()['from_name'] && '' === olzp_message_type( array() ), 'sin marca: OLZ Media igual que antes' );

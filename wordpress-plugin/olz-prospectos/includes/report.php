@@ -250,12 +250,12 @@ if ( ! function_exists( 'olzp_weekly_send' ) ) {
 		$r       = olzp_weekly_report();
 		$r['at'] = olzp_now();
 		update_option( 'olzp_weekly_last', $r, false );
-		$title = '📊 Informe semanal · OLZ Prospectos';
+		$title = '📊 Informe semanal · ' . olzp_brand( 'product' );
 		$lines = olzp_report_text( $r );
 		$ok    = olzp_notify( 'test', $title, $lines, admin_url( 'admin.php?page=olzp' ) );
 		if ( ! $ok && ! is_email( $s['notify_email'] ) ) {
 			$to = is_email( $s['reply_to'] ) ? $s['reply_to'] : get_option( 'admin_email' );
-			wp_mail( $to, '[OLZ Prospectos] ' . $title, implode( "\n", $lines ) );
+			wp_mail( $to, '[' . olzp_brand( 'product' ) . '] ' . $title, implode( "\n", $lines ) );
 		}
 		if ( function_exists( 'olzp_phone_notice' ) ) {
 			olzp_phone_notice( '📊 Tu informe semanal', $r['totals']['respuestas'] . ' respuestas · ' . $r['totals']['propuestas'] . ' propuestas · ' . $r['totals']['clientes'] . ' clientes. Toca para ver qué funciona.', 'report' );

@@ -749,7 +749,7 @@ if ( ! function_exists( 'olzp_audit_register_view' ) ) {
 					$p['phone'] ? 'Teléfono: ' . $p['phone'] : '',
 					'Buen momento para escribirle.',
 				),
-				$p['phone'] ? olzp_wa_link( $p['phone'], 'Hola, ' . $p['name'] . '. Le escribo de OLZ Media por el diagnóstico de su web que le envié.' ) : olzp_audit_url( $p )
+				$p['phone'] ? olzp_wa_link( $p['phone'], 'Hola, ' . $p['name'] . '. Le escribo de ' . olzp_brand( 'name' ) . ' ' . olzp_brand( 'about' ) . '.' ) : olzp_audit_url( $p )
 			);
 		}
 		do_action( 'olzp_audit_viewed', (int) $p['id'], $views );
@@ -813,7 +813,7 @@ if ( ! function_exists( 'olzp_audit_contact' ) ) {
 			olzp_phone_alert( (int) $p['id'], ( 'whatsapp' === $canal ? '🟢 Te va a escribir por WhatsApp: ' : '📩 Te escribió desde el diagnóstico: ' ) . $p['name'], $msg ? '«' . $msg . '»' : $info, 'respondio' );
 		}
 		$phone  = $tel ? $tel : ( is_email( $contact ) ? $p['phone'] : $contact );
-		$link   = $phone ? olzp_wa_link( $phone, 'Hola' . ( $name ? ' ' . $name : '' ) . ', le escribo de OLZ Media por el diagnóstico de ' . $p['name'] . '.' ) : ( is_email( $contact ) ? 'mailto:' . $contact : olzp_audit_url( $p ) );
+		$link   = $phone ? olzp_wa_link( $phone, 'Hola' . ( $name ? ' ' . $name : '' ) . ', le escribo de ' . olzp_brand( 'name' ) . ' por ' . $p['name'] . '.' ) : ( is_email( $contact ) ? 'mailto:' . $contact : olzp_audit_url( $p ) );
 		$lines  = array( $name ? 'Nombre: ' . $name : '', $company ? 'Empresa: ' . $company : '', $email ? 'Correo: ' . $email : '', $tel ? 'Teléfono: ' . $tel : ( $contact && ! is_email( $contact ) ? 'Contacto: ' . $contact : '' ), $service ? 'Servicio: ' . $service : '', $msg ? 'Mensaje: ' . $msg : '', 'whatsapp' === $canal ? 'Eligió WhatsApp: revisa tu WhatsApp, te va a escribir.' : 'Pidió respuesta por correo.', 'Diagnóstico: ' . olzp_audit_url( $p ) );
 		$title  = 'whatsapp' === $canal ? '🟢 Tocó WhatsApp en el diagnóstico: ' : '📩 Le escribieron desde el diagnóstico: ';
 		$sent   = olzp_notify( 'test', $title . $p['name'], $lines, $link );
@@ -821,7 +821,7 @@ if ( ! function_exists( 'olzp_audit_contact' ) ) {
 		if ( ! is_email( $s['notify_email'] ) ) {
 			// Sin correo de avisos configurado: igual te llega al correo del administrador.
 			$to = is_email( $s['reply_to'] ) ? $s['reply_to'] : get_option( 'admin_email' );
-			wp_mail( $to, '[OLZ Prospectos] ' . $title . $p['name'], implode( "\n", array_filter( $lines ) ) . "\n\n" . $link );
+			wp_mail( $to, '[' . olzp_brand( 'product' ) . '] ' . $title . $p['name'], implode( "\n", array_filter( $lines ) ) . "\n\n" . $link );
 		}
 		return true;
 	}
@@ -1258,7 +1258,7 @@ h3{font-family:var(--mono);margin:0 0 14px;font-size:17px;letter-spacing:-.01em}
 (function(){var f=document.querySelector('.cform');if(!f){return;}var q=function(n){var x=f.querySelector('[name='+n+']');return x?x.value.trim():'';};var m=f.querySelector('.cmsg');
 function send(canal){var d=new FormData(f);d.append('canal',canal);return fetch(f.getAttribute('data-url'),{method:'POST',body:d,keepalive:true}).then(function(r){return r.json();});}
 f.addEventListener('click',function(ev){var b=ev.target.closest?ev.target.closest('[data-canal]'):null;if(!b){return;}var canal=b.getAttribute('data-canal');
-if(canal==='whatsapp'){var t='Hola OLZ Media 👋 Vi el diagnóstico de '+f.getAttribute('data-negocio')+'.';if(q('mensaje')){t+=' '+q('mensaje');}if(q('nombre')){t+=' — '+q('nombre');}
+if(canal==='whatsapp'){var t='Hola <?php echo esc_js( $s['brand_name'] ); ?> 👋 Vi el diagnóstico de '+f.getAttribute('data-negocio')+'.';if(q('mensaje')){t+=' '+q('mensaje');}if(q('nombre')){t+=' — '+q('nombre');}
 window.open('https://wa.me/'+f.getAttribute('data-wa')+'?text='+encodeURIComponent(t),'_blank');send('whatsapp').catch(function(){});m.className='cmsg ok';m.textContent='Abriendo WhatsApp… Si no se abrió, escríbanos al +'+f.getAttribute('data-wa')+'.';return;}
 var c=q('contacto');if(c.indexOf('@')<1&&c.replace(/\D/g,'').length<7){m.className='cmsg err';m.textContent='Déjenos su WhatsApp o su correo para responderle.';return;}
 b.disabled=true;m.className='cmsg';m.textContent='Enviando…';send('correo').then(function(j){if(j&&j.ok){f.innerHTML='<p class="cmsg ok">¡Gracias! Recibimos sus datos y le respondemos en menos de 24 horas.</p>';}else{m.className='cmsg err';m.textContent=(j&&j.error)||'No se pudo enviar. Intente de nuevo.';b.disabled=false;}}).catch(function(){m.className='cmsg err';m.textContent='No se pudo enviar. Revise su conexión.';b.disabled=false;});});})();

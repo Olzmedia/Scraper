@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private LinearLayout healthBox;
     private View screen;
     private long summaryAt;
+    private LinearLayout sitesRow;
     private FrameLayout captchaBox;
     private boolean dimmed;
 
@@ -107,6 +108,16 @@ public class MainActivity extends Activity {
         word.setTextSize(16);
         brand.addView(word);
         root.addView(brand);
+
+        // Webs: OLZ Media, Molivoco, ilpedido… Se toca una para trabajar para ella.
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        sitesRow = new LinearLayout(this);
+        sitesRow.setOrientation(LinearLayout.HORIZONTAL);
+        hs.addView(sitesRow);
+        LinearLayout.LayoutParams hsl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hsl.topMargin = dp(12);
+        root.addView(hs, hsl);
 
         // 1. Contactar hoy: lo más importante, arriba y grande
         LinearLayout td = card(root);
@@ -212,7 +223,7 @@ public class MainActivity extends Activity {
         site = input("https://olzmedia.com", InputType.TYPE_TEXT_VARIATION_URI);
         site.setText(Prefs.site(this));
         cn.addView(site);
-        cn.addView(label("Clave del teléfono (WordPress → OLZ Prospectos → Teléfono)", TEXT, 14));
+        cn.addView(label("Clave del teléfono (WordPress → Prospectos → Teléfono). Puedes guardar varias webs (OLZ Media, Molivoco, ilpedido) y cambiar arriba.", TEXT, 14));
         key = input("64 letras y números", InputType.TYPE_TEXT_VARIATION_PASSWORD);
         key.setText(Prefs.key(this));
         cn.addView(key);
@@ -259,6 +270,7 @@ public class MainActivity extends Activity {
         lg.addView(log);
 
         showSettings(Prefs.key(this).isEmpty());
+        renderSites();
         screen = Nav.wrap(this, scroll, Nav.HOME);
         setContentView(screen);
 
@@ -275,6 +287,7 @@ public class MainActivity extends Activity {
         super.onResume();
         h.post(tick);
         summaryAt = 0;
+        renderSites();
         attachBrowser();
         applyScreen();
     }
@@ -299,7 +312,9 @@ public class MainActivity extends Activity {
         }
         site.setText(s);
         Prefs.save(this, s, k);
+        Prefs.use(this, s, k);
         Prefs.setEnabled(this, true);
+        renderSites();
         showSettings(false);
         if (ScraperService.instance != null) {
             stopService(new Intent(this, ScraperService.class));
@@ -342,6 +357,84 @@ public class MainActivity extends Activity {
                 h = "Recomendado: DuckDuckGo; si no encuentra nada prueba Bing, y si uno pide verificación sigue con el otro.";
         }
         help.setText(h);
+    }
+
+    /** Botones de las webs guardadas; la activa en amarillo. «+ Otra web» abre la configuración vacía. */
+    private void renderSites() {
+        if (sitesRow == null) {
+            return;
+        }
+        sitesRow.removeAllViews();
+        org.json.JSONArray a = Prefs.sites(this);
+        String cur = Prefs.site(this);
+        for (int i = 0; i < a.length(); i++) {
+            final org.json.JSONObject o = a.optJSONObject(i);
+            if (o == null) {
+                continue;
+            }
+            final String s = o.optString("site");
+            boolean on = s.equals(cur);
+            TextView chip = siteChip((on ? "● " : "") + Prefs.host(s), on);
+            if (!on) {
+                chip.setOnClickListener(v -> switchSite(s, o.optString("key")));
+                chip.setOnLongClickListener(v -> {
+                    new android.app.AlertDialog.Builder(this)
+                            .setMessage("¿Quitar " + Prefs.host(s) + " de la app? (En la web no se borra nada.)")
+                            .setPositiveButton("Quitar", (d, w) -> {
+                                Prefs.removeSite(this, s);
+                                renderSites();
+                            })
+                            .setNegativeButton("Cancelar", null)
+                            .show();
+                    return true;
+                });
+            }
+            sitesRow.addView(chip);
+        }
+        TextView add = siteChip("+ Otra web", false);
+        add.setOnClickListener(v -> {
+            site.setText("");
+            key.setText("");
+            showSettings(true);
+            site.requestFocus();
+            toast("Pon la dirección y la clave de la otra web y toca «Guardar».");
+        });
+        sitesRow.addView(add);
+    }
+
+    private TextView siteChip(String text, boolean on) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(13);
+        t.setTypeface(Typeface.MONOSPACE, on ? Typeface.BOLD : Typeface.NORMAL);
+        t.setTextColor(on ? Color.BLACK : TEXT);
+        t.setBackground(roundBg(on ? YELLOW : Color.parseColor("#232634")));
+        t.setPadding(dp(12), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(8);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** Pasa a trabajar para otra web: reinicia la búsqueda con sus campañas, avisos y negocios. */
+    private void switchSite(String s, String k) {
+        Prefs.use(this, s, k);
+        site.setText(s);
+        key.setText(k);
+        Live.todayCount = -1;
+        Live.unread = 0;
+        Live.foundJob = 0;
+        Live.captcha = false;
+        Live.log("Ahora trabajando para " + Prefs.host(s));
+        summaryAt = 0;
+        renderSites();
+        if (Prefs.enabled(this)) {
+            if (ScraperService.instance != null) {
+                stopService(new Intent(this, ScraperService.class));
+            }
+            h.postDelayed(() -> ScraperService.start(this), 600);
+        }
+        toast("Ahora trabajando para " + Prefs.host(s));
     }
 
     private void showSettings(boolean open) {

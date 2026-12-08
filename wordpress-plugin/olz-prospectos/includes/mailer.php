@@ -33,8 +33,14 @@ if ( ! function_exists( 'olzp_message_vars' ) ) {
 		} else {
 			$resumen = '';
 		}
+		$offer = function_exists( 'olzp_brand_offer' ) ? olzp_brand_offer( $p ) : array( 'name' => '', 'url' => '', 'subject' => '', 'que' => '', 'line' => '' );
 		return array_merge(
 			array(
+				'producto'      => $offer['name'],
+				'enlace'        => $offer['url'],
+				'beneficio'     => $offer['line'],
+				'asunto_oferta' => $offer['subject'],
+				'que_recibe'    => $offer['que'],
 				'nombre'        => $p['name'],
 				'ciudad'        => $p['city'] ? $p['city'] : 'su ciudad',
 				'rubro'         => $p['category'],
@@ -366,7 +372,7 @@ if ( ! function_exists( 'olzp_email_html' ) ) {
 				home_url( '/' )
 			);
 		}
-		$s          = olzp_get_settings();
+		$s          = function_exists( 'olzp_settings_for' ) ? olzp_settings_for( $p ) : olzp_get_settings();
 		$s['_diag'] = ! empty( $s['mail_diag'] ) && ( empty( $item['step'] ) || 1 === (int) $item['step'] );
 		return olzp_render_email( $body, $p, $s, $pixel );
 	}
@@ -386,7 +392,7 @@ if ( ! function_exists( 'olzp_send_item' ) ) {
 			$wpdb->update( $q, array( 'error' => 'El dominio del correo no recibe mensajes' ), array( 'id' => $item['id'] ) );
 			return false;
 		}
-		$s       = olzp_get_settings();
+		$s       = function_exists( 'olzp_settings_for' ) ? olzp_settings_for( $p ) : olzp_get_settings();
 		$from    = is_email( $s['from_email'] ) ? $s['from_email'] : get_option( 'admin_email' );
 		$reply   = is_email( $s['reply_to'] ) ? $s['reply_to'] : $from;
 		$mbox    = function_exists( 'olzp_mailbox_pick' ) ? olzp_mailbox_pick( $item ) : null;
@@ -614,9 +620,9 @@ if ( ! function_exists( 'olzp_public_endpoints' ) ) {
 				ignore_user_abort( true );
 				update_option( 'olzp_last_ext_cron', olzp_now(), false );
 				olzp_tick();
-				wp_die( 'OK', 'OLZ Prospectos', array( 'response' => 200 ) );
+				wp_die( 'OK', olzp_brand( 'product' ), array( 'response' => 200 ) );
 			}
-			wp_die( 'Clave inválida', 'OLZ Prospectos', array( 'response' => 403 ) );
+			wp_die( 'Clave inválida', olzp_brand( 'product' ), array( 'response' => 403 ) );
 		}
 	}
 }
@@ -883,7 +889,7 @@ if ( ! function_exists( 'olzp_handle_reply' ) ) {
 			'reply',
 			'✉️ Respondió: ' . ( $p ? $p['name'] : $from ),
 			array( $from, $subject ? 'Asunto: ' . $subject : '', $snippet ? '«' . $snippet . '»' : '', $p && $p['phone'] ? 'Teléfono: ' . $p['phone'] : '' ),
-			$p && $p['phone'] ? olzp_wa_link( $p['phone'], 'Hola, ' . $p['name'] . '. Gracias por responder, le escribo de OLZ Media.' ) : ''
+			$p && $p['phone'] ? olzp_wa_link( $p['phone'], 'Hola, ' . $p['name'] . '. Gracias por responder, le escribo de ' . olzp_brand( 'name' ) . '.' ) : ''
 		);
 		return true;
 	}
@@ -988,7 +994,7 @@ if ( ! function_exists( 'olzp_hot_lead' ) ) {
 				$p['phone'] ? 'Teléfono: ' . $p['phone'] : '',
 				$p['email'] ? 'Correo: ' . $p['email'] : '',
 			),
-			$p['phone'] ? olzp_wa_link( $p['phone'], 'Hola, ' . $p['name'] . '. Le escribo de OLZ Media por el diagnóstico de su web que le envié. ¿Tiene 10 minutos para conversarlo?' ) : olzp_audit_url( $p )
+			$p['phone'] ? olzp_wa_link( $p['phone'], 'Hola, ' . $p['name'] . '. Le escribo de ' . olzp_brand( 'name' ) . ' ' . olzp_brand( 'about' ) . '. ¿Tiene 10 minutos para conversarlo?' ) : olzp_audit_url( $p )
 		);
 		return true;
 	}
@@ -1050,11 +1056,11 @@ if ( ! function_exists( 'olzp_daily_summary' ) ) {
 		$ready   = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . olzp_table( 'queue' ) . " WHERE status = 'aprobado' AND step = 1" );
 		$lines[] = '';
 		$lines[] = 'En cola para mañana: ' . $ready . ' correos.';
-		$title   = '📊 Resumen de hoy · OLZ Prospectos';
+		$title   = '📊 Resumen de hoy · ' . olzp_brand( 'product' );
 		$ok      = olzp_notify( 'test', $title, $lines, admin_url( 'admin.php?page=olzp' ) );
 		if ( ! $ok && ! is_email( $s['notify_email'] ) ) {
 			$to = is_email( $s['reply_to'] ) ? $s['reply_to'] : get_option( 'admin_email' );
-			$ok = wp_mail( $to, '[OLZ Prospectos] ' . $title, implode( "\n", $lines ) );
+			$ok = wp_mail( $to, '[' . olzp_brand( 'product' ) . '] ' . $title, implode( "\n", $lines ) );
 		}
 		return (bool) $ok;
 	}

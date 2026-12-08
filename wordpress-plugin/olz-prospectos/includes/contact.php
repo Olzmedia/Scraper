@@ -136,7 +136,7 @@ if ( ! function_exists( 'olzp_quick_replies' ) ) {
 				'diagnostico'  => ! empty( $p['id'] ) ? olzp_audit_url( $p ) : '',
 				'portafolio'   => implode( "\n", $works ),
 				'precio_desde' => $prices ? olzp_money( min( $prices ) ) : 'un precio cerrado',
-				'remitente'    => trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : 'OLZ Media',
+				'remitente'    => trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : olzp_brand( 'name' ),
 			);
 		}
 		$out   = array();
@@ -177,7 +177,7 @@ if ( ! function_exists( 'olzp_reply_subject' ) ) {
 		global $wpdb;
 		$subj = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT subject FROM ' . olzp_table( 'queue' ) . " WHERE prospect_id = %d AND status = 'enviado' ORDER BY id DESC LIMIT 1", $p['id'] ) );
 		$subj = trim( preg_replace( '/^(re|rv|fw|fwd)\s*:\s*/i', '', $subj ) );
-		return 'Re: ' . ( '' !== $subj ? $subj : 'diagnóstico de ' . $p['name'] );
+		return 'Re: ' . ( '' !== $subj ? $subj : ( olzp_is_web_brand() ? 'diagnóstico de ' : olzp_brand_offer( $p )['name'] . ' para ' ) . $p['name'] );
 	}
 }
 
@@ -496,8 +496,8 @@ if ( ! function_exists( 'olzp_render_proposal_page' ) ) {
 		$ask    = $wa_num ? 'https://wa.me/' . $wa_num . '?text=' . rawurlencode( 'Hola, tengo una pregunta sobre la propuesta para ' . $p['name'] . '.' ) : '';
 		$yes    = $wa_num ? 'https://wa.me/' . $wa_num . '?text=' . rawurlencode( 'Hola, acepto la propuesta «' . $d['package'] . '» para ' . $p['name'] . '. ¿Cómo empezamos?' ) : '';
 		$mail   = is_email( $s['reply_to'] ) ? $s['reply_to'] : ( is_email( $s['from_email'] ) ? $s['from_email'] : '' );
-		$by     = trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : 'OLZ Media';
-		$brand  = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : 'OLZ Media';
+		$by     = trim( (string) $s['sig_name'] ) ? trim( (string) $s['sig_name'] ) : olzp_brand( 'name' );
+		$brand  = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : olzp_brand( 'name' );
 		$date   = date_i18n( 'j \d\e F \d\e Y', strtotime( $d['created'] ) );
 		$until  = date_i18n( 'j \d\e F', strtotime( $d['created'] ) + 15 * DAY_IN_SECONDS );
 		$pal    = function_exists( 'olzp_sector_palette' ) ? olzp_sector_palette( $p ) : array( 'niche' => '' );

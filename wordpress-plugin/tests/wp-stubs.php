@@ -155,3 +155,4 @@ if ( ! function_exists( 'admin_url' ) ) { function admin_url( $p = '' ) { return
 $GLOBALS['_txt'] = array();
 function olzp_dns_txt( $host ) { return isset( $GLOBALS['_txt'][ $host ] ) ? $GLOBALS['_txt'][ $host ] : array(); }
 if ( ! function_exists( 'sanitize_textarea_field' ) ) { function sanitize_textarea_field( $s ) { return trim( strip_tags( (string) $s ) ); } }
+function esc_js( $s ) { return addslashes( (string) $s ); }

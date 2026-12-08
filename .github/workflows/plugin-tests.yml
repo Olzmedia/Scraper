@@ -31,15 +31,14 @@ jobs:
         working-directory: wordpress-plugin/tests
         run: ./run-tests.sh
 
-      - name: Armar zip del plugin
+      - name: Armar los 3 zips (OLZ Media, Molivoco, ilpedido)
         working-directory: wordpress-plugin
         run: |
-          V=$(grep -m1 "Version:" olz-prospectos/olz-prospectos.php | awk '{print $NF}')
-          echo "V=$V" >> "$GITHUB_ENV"
-          zip -qr "OLZ-Prospectos-$V.zip" olz-prospectos
+          mkdir -p dist
+          ./build.sh dist
 
-      - name: Subir zip
+      - name: Subir zips
         uses: actions/upload-artifact@v4
         with:
-          name: OLZ-Prospectos-${{ env.V }}
-          path: wordpress-plugin/OLZ-Prospectos-*.zip
+          name: Plugins-Prospectos
+          path: wordpress-plugin/dist/*.zip

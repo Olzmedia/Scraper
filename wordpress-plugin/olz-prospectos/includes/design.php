@@ -49,7 +49,7 @@ if ( ! function_exists( 'olzp_logo_html' ) ) {
 	 * (cinco cuadros de color + «olz.media»), que se ve aunque el correo bloquee imágenes.
 	 */
 	function olzp_logo_html( $s, $dark ) {
-		$name = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : 'OLZ Media';
+		$name = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : olzp_brand( 'name' );
 		if ( ! empty( $s['logo_url'] ) ) {
 			return '<img src="' . esc_url( $s['logo_url'] ) . '" alt="' . esc_attr( $name ) . '" style="max-height:38px;max-width:200px;width:auto;height:auto;border:0;display:block">';
 		}
@@ -488,7 +488,7 @@ if ( ! function_exists( 'olzp_render_email' ) ) {
 		$sub    = $dark ? 'rgba(232,236,239,.6)' : '#6B7280';
 		$sans   = "-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Helvetica,Arial,sans-serif";
 		$mono   = "'JetBrains Mono',Consolas,'Courier New',monospace";
-		$name   = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : 'OLZ Media';
+		$name   = trim( (string) $s['brand_name'] ) ? trim( (string) $s['brand_name'] ) : olzp_brand( 'name' );
 
 		// Franja con los cinco colores de la marca (celdas: Outlook no muestra degradados).
 		$strip = '';

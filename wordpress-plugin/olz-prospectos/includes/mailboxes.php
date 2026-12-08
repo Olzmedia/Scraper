@@ -354,7 +354,7 @@ if ( ! function_exists( 'olzp_mailbox_test' ) ) {
 			$GLOBALS['olzp_mbox'] = $mb;
 			add_action( 'wp_mail_failed', $fail );
 			add_action( 'phpmailer_init', 'olzp_smtp_apply' );
-			$ok = wp_mail( $to, 'Prueba del buzón ' . $mb['email'], "Si te llegó este correo, el buzón {$mb['email']} ya puede enviar desde OLZ Prospectos.", array( 'From: ' . wp_specialchars_decode( $s['from_name'] ) . ' <' . $mb['email'] . '>', 'Reply-To: ' . $to ) );
+			$ok = wp_mail( $to, 'Prueba del buzón ' . $mb['email'], "Si te llegó este correo, el buzón {$mb['email']} ya puede enviar desde " . olzp_brand( 'product' ) . '.', array( 'From: ' . wp_specialchars_decode( $s['from_name'] ) . ' <' . $mb['email'] . '>', 'Reply-To: ' . $to ) );
 			remove_action( 'phpmailer_init', 'olzp_smtp_apply' );
 			remove_action( 'wp_mail_failed', $fail );
 			unset( $GLOBALS['olzp_mbox'] );

@@ -30,6 +30,65 @@ final class Prefs {
 
     static void save(Context c, String site, String key) {
         get(c).edit().putString("site", site).putString("key", key).putInt("rest_mode", 0).apply();
+        addSite(c, site, key);
+    }
+
+    /** Webs guardadas (OLZ Media, Molivoco, ilpedido…): [{site, key}]. La activa es la de site()/key(). */
+    static org.json.JSONArray sites(Context c) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(get(c).getString("sites", "[]"));
+            if (a.length() == 0 && !site(c).isEmpty() && !key(c).isEmpty()) {
+                a.put(new org.json.JSONObject().put("site", site(c)).put("key", key(c)));
+                get(c).edit().putString("sites", a.toString()).apply();
+            }
+            return a;
+        } catch (org.json.JSONException e) {
+            return new org.json.JSONArray();
+        }
+    }
+
+    static void addSite(Context c, String site, String key) {
+        try {
+            org.json.JSONArray a = sites(c);
+            org.json.JSONArray out = new org.json.JSONArray();
+            boolean found = false;
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                if (site.equals(o.optString("site"))) {
+                    o.put("key", key);
+                    found = true;
+                }
+                out.put(o);
+            }
+            if (!found) {
+                out.put(new org.json.JSONObject().put("site", site).put("key", key));
+            }
+            get(c).edit().putString("sites", out.toString()).apply();
+        } catch (org.json.JSONException ignored) {
+            // Solo texto: no falla.
+        }
+    }
+
+    static void removeSite(Context c, String site) {
+        org.json.JSONArray a = sites(c);
+        org.json.JSONArray out = new org.json.JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            org.json.JSONObject o = a.optJSONObject(i);
+            if (o != null && !site.equals(o.optString("site"))) {
+                out.put(o);
+            }
+        }
+        get(c).edit().putString("sites", out.toString()).apply();
+    }
+
+    /** Cambia la web activa. Los avisos empiezan de cero para no repetir los de la otra web. */
+    static void use(Context c, String site, String key) {
+        get(c).edit().putString("site", site).putString("key", key).putInt("rest_mode", 0).putInt("alert_seq", -1).apply();
+    }
+
+    /** molivoco.com, ilpedido.com… */
+    static String host(String site) {
+        return site == null ? "" : site.replaceFirst("^https?://", "").replaceFirst("^www\\.", "").replaceAll("/.*$", "");
     }
 
     static void setEnabled(Context c, boolean on) { get(c).edit().putBoolean("enabled", on).apply(); }
