@@ -9,7 +9,14 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         String a = intent == null ? "" : String.valueOf(intent.getAction());
-        if ((Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) && Prefs.enabled(context)) {
+        boolean keep = ScraperService.ACTION_KEEPALIVE.equals(a);
+        if (keep && ScraperService.instance != null) {
+            return; // Ya está corriendo.
+        }
+        if ((Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a) || keep) && Prefs.enabled(context)) {
+            if (keep) {
+                Live.log("El sistema había cerrado el servicio: se reinicia solo");
+            }
             try {
                 ScraperService.start(context);
             } catch (Exception ignored) {

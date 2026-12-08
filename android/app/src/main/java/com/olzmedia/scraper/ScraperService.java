@@ -52,6 +52,9 @@ public class ScraperService extends Service implements MapsScraper.Listener {
     private final Runnable pollTask = this::poll;
     private final java.util.List<JSONObject> enrichResults = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private volatile String enrichJobId = "";
+    /** Cuándo llegó el trabajo actual (para detectar uno que nunca arrancó). */
+    private volatile long jobAt = 0;
+    static final String ACTION_KEEPALIVE = "com.olzmedia.scraper.KEEPALIVE";
 
     static void start(Context c) {
         Intent i = new Intent(c, ScraperService.class);
@@ -89,7 +92,49 @@ public class ScraperService extends Service implements MapsScraper.Listener {
         net = new Handler(netThread.getLooper());
         Live.status = "Conectando";
         Live.log("Servicio iniciado (app " + appVersion + ")");
+        scheduleKeepAlive(this);
         schedulePoll(0);
+    }
+
+    /**
+     * Cada 15 minutos Android despierta a la app: si el sistema (Xiaomi, Samsung…) cerró el servicio,
+     * vuelve a arrancar solo.
+     */
+    static void scheduleKeepAlive(Context c) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            if (am == null) {
+                return;
+            }
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            PendingIntent pi = PendingIntent.getBroadcast(c, 77, new Intent(c, BootReceiver.class).setAction(ACTION_KEEPALIVE), flags);
+            am.setInexactRepeating(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
+                    android.os.SystemClock.elapsedRealtime() + 15 * 60_000L, 15 * 60_000L, pi);
+        } catch (Exception ignored) {
+            // Sin alarma: igual sigue con START_STICKY.
+        }
+    }
+
+    /**
+     * Vigilante: si la tanda no avanza (el navegador se trabó) o nunca arrancó, se cierra como error
+     * y WordPress manda la siguiente. Así el teléfono nunca se queda quieto toda la noche.
+     */
+    private void watchdog() {
+        long now = System.currentTimeMillis();
+        MapsScraper sc = scraper;
+        if (sc == null || jobId.isEmpty() || !pendingResult.isEmpty()) {
+            return;
+        }
+        if (sc.isRunning()) {
+            if (Live.lastBeat > 0 && now - Live.lastBeat > 5 * 60_000L && !Live.captcha) {
+                Live.log("La búsqueda no avanza hace 5 minutos: se reinicia");
+                main.post(() -> sc.abort("El navegador se trabó; se reintenta"));
+            }
+        } else if (jobAt > 0 && now - jobAt > 3 * 60_000L && enrichResults.isEmpty() && !"sync".equals(jobKind)) {
+            Live.log("La tanda no arrancó; se avisa a WordPress");
+            pendingMessage = "La tanda no arrancó";
+            pendingResult = "error";
+        }
     }
 
     private void schedulePoll(long delayMs) {
@@ -104,6 +149,7 @@ public class ScraperService extends Service implements MapsScraper.Listener {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             Prefs.setEnabled(this, false);
+            cancelKeepAlive(this);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -144,6 +190,11 @@ public class ScraperService extends Service implements MapsScraper.Listener {
     private void poll() {
         if (instance != this) {
             return;
+        }
+        try {
+            watchdog();
+        } catch (Exception ignored) {
+            // El vigilante nunca debe frenar la consulta.
         }
         try {
             flushQueue();
@@ -226,8 +277,22 @@ public class ScraperService extends Service implements MapsScraper.Listener {
             onNetError(e.code == 401 ? "La clave no es válida: genera otra en WordPress → Teléfono" : e.code == 403 ? "WordPress rechazó la conexión: " + e.getMessage() : e.getMessage());
         } catch (Exception e) {
             onNetError("Sin conexión con la web (" + e.getClass().getSimpleName() + ")");
+        } catch (Throwable t) {
+            Live.log("Error inesperado: " + t.getClass().getSimpleName() + "; se sigue");
         }
         schedulePoll((scraper != null && scraper.isRunning() ? Math.min(pollSeconds, 20) : pollSeconds) * 1000L);
+    }
+
+    static void cancelKeepAlive(Context c) {
+        try {
+            android.app.AlarmManager am = (android.app.AlarmManager) c.getSystemService(ALARM_SERVICE);
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+            if (am != null) {
+                am.cancel(PendingIntent.getBroadcast(c, 77, new Intent(c, BootReceiver.class).setAction(ACTION_KEEPALIVE), flags));
+            }
+        } catch (Exception ignored) {
+            // Nada que cancelar.
+        }
     }
 
     private void onNetError(String msg) {
@@ -257,6 +322,8 @@ public class ScraperService extends Service implements MapsScraper.Listener {
     private void handleCommand(JSONObject cmd) throws JSONException {
         String id = cmd.getString("id");
         String kind = cmd.optString("kind");
+        jobAt = System.currentTimeMillis();
+        Live.beat();
         jobId = id;
         jobKind = kind;
         jobProgress = 0;
@@ -387,7 +454,8 @@ public class ScraperService extends Service implements MapsScraper.Listener {
 
     private String statusLine() {
         if (scraper != null && scraper.isRunning()) {
-            return Live.detail + " · " + Live.foundJob + " nuevos";
+            String d = Live.detail == null ? "" : Live.detail;
+            return (d.length() > 180 ? d.substring(0, 180) + "…" : d) + " · " + Live.foundJob + " nuevos";
         }
         int p = Queue.get(this).pending();
         return "En espera" + (p > 0 ? " · " + p + " por enviar" : "");

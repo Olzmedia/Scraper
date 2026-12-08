@@ -367,7 +367,7 @@ if ( ! function_exists( 'olzp_mobile_finish' ) ) {
 		if ( 'blocked' === $result && 'enrich' === $j['kind'] ) {
 			// Captcha en Google Search: solo se pausa la búsqueda de correos; Maps sigue.
 			update_option( 'olzp_mobile_enrich_pause_until', time() + 6 * HOUR_IN_SECONDS, false );
-			olzp_log( 'El buscador (Bing) pidió verificación al buscar correos. La búsqueda de correos descansa 6 horas; las búsquedas en Maps siguen. Puedes resolverla en la app del teléfono para seguir ya.', 'error' );
+			olzp_log( 'El buscador pidió verificación al buscar correos. La búsqueda de correos descansa 6 horas; las búsquedas en Maps siguen. Puedes resolverla en la app del teléfono para seguir ya.', 'error' );
 			olzp_notify( 'test', 'Teléfono: el buscador pide verificación', array( 'Al buscar correos.', 'Resuélvela en la app y toca «Ya la resolví», o sigue sola en 6 horas. Maps sigue buscando.' ) );
 		} elseif ( 'blocked' === $result ) {
 			update_option( 'olzp_mobile_pause_until', time() + 2 * HOUR_IN_SECONDS, false );

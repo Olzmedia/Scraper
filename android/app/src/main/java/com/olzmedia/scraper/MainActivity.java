@@ -226,6 +226,14 @@ public class MainActivity extends Activity {
         battery = button("Quitar el ahorro de batería", false);
         battery.setOnClickListener(v -> askBattery());
         op.addView(battery);
+        // Xiaomi, Redmi, POCO, Huawei, Oppo, Vivo… cierran las apps en segundo plano si no tienen «Inicio automático».
+        String maker = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.ROOT);
+        if (maker.matches(".*(xiaomi|redmi|poco|huawei|honor|oppo|vivo|realme|oneplus|samsung|tecno|infinix).*")) {
+            Button auto = button("Permitir inicio automático (" + Build.MANUFACTURER + ")", false);
+            auto.setOnClickListener(v -> openAutostart(maker));
+            op.addView(auto);
+            op.addView(label("Actívalo para esta app y, en «Ahorro de batería» de la app, elige «Sin restricciones». Sin eso el teléfono la cierra a los minutos de apagar la pantalla.", MUTED, 12));
+        }
         keepScreen = check("Modo cargador: con la app abierta, la pantalla queda encendida y casi negra mientras busca (lo más estable)");
         keepScreen.setChecked(Prefs.keepScreen(this));
         keepScreen.setOnCheckedChangeListener((b, on) -> {
@@ -632,6 +640,37 @@ public class MainActivity extends Activity {
         ScraperService s = ScraperService.instance;
         if (had && s != null && s.scraper != null) {
             s.scraper.layoutOffscreen();
+        }
+    }
+
+    /** Abre la pantalla de inicio automático de cada marca; si no existe, la información de la app. */
+    private void openAutostart(String maker) {
+        String[][] screens = {
+                {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                {"com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"},
+                {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                {"com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"},
+                {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"},
+                {"com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"},
+                {"com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"},
+                {"com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"},
+        };
+        for (String[] sc : screens) {
+            try {
+                Intent i = new Intent().setComponent(new android.content.ComponentName(sc[0], sc[1])).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return;
+            } catch (Exception ignored) {
+                // Probar la siguiente.
+            }
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+            toast("Busca «Inicio automático» o «Batería → Sin restricciones»");
+        } catch (Exception e) {
+            toast("Ábrelo en Ajustes → Apps → OLZ Scraper");
         }
     }
 

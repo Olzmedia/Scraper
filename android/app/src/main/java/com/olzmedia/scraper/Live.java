@@ -24,6 +24,12 @@ final class Live {
     static volatile int todayCount = -1;
     /** Conversaciones con respuestas sin leer. */
     static volatile int unread = 0;
+    /** Última vez que el navegador dio señales de vida (para detectar si se trabó). */
+    static volatile long lastBeat = 0;
+
+    static void beat() {
+        lastBeat = System.currentTimeMillis();
+    }
 
     private static final ArrayDeque<String> LOG = new ArrayDeque<>();
     private static final SimpleDateFormat TIME = new SimpleDateFormat("HH:mm:ss", Locale.US);

@@ -8,6 +8,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.webkit.CookieManager;
+import android.view.ViewGroup;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -65,7 +67,8 @@ final class MapsScraper {
     private boolean retried;
     private boolean enrichMode;
     private String lastUrl = "https://www.google.com/";
-    final WebView web;
+    /** No es final: si el proceso del navegador se cae, se crea uno nuevo. */
+    WebView web;
 
     private Listener listener;
     private JSONObject params;
@@ -96,8 +99,14 @@ final class MapsScraper {
         searchJs = asset("olz_search.js");
         bingJs = asset("olz_bing.js");
         ddgJs = asset("olz_ddg.js");
-        web = new WebView(this.ctx);
-        WebSettings s = web.getSettings();
+        web = newWeb();
+        layoutOffscreen();
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView newWeb() {
+        WebView w = new WebView(this.ctx);
+        WebSettings s = w.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setUserAgentString(UA);
@@ -108,7 +117,7 @@ final class MapsScraper {
         s.setLoadWithOverviewMode(true);
         s.setGeolocationEnabled(false);
         CookieManager.getInstance().setAcceptCookie(true);
-        web.setWebViewClient(new WebViewClient() {
+        w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String scheme = request.getUrl().getScheme();
@@ -119,16 +128,55 @@ final class MapsScraper {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 super.onPageStarted(view, url, favicon);
+                Live.beat();
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Android cerró el navegador por falta de memoria: sin esto la app entera se cerraría.
+                renderGone(view);
+                return true;
             }
         });
         // Dentro de la pantalla con scroll, los toques en el navegador son para el navegador (resolver la verificación).
-        web.setOnTouchListener((v, e) -> {
+        w.setOnTouchListener((v, e) -> {
             if (v.getParent() != null) {
                 v.getParent().requestDisallowInterceptTouchEvent(true);
             }
             return false;
         });
+        return w;
+    }
+
+    /** Reemplaza el navegador caído por uno nuevo y da por fallida la tanda (WordPress la reintenta). */
+    private void renderGone(WebView dead) {
+        if (dead != web) {
+            return;
+        }
+        Live.log("El navegador se cerró (memoria); se abre uno nuevo");
+        if (dead.getParent() instanceof ViewGroup) {
+            ((ViewGroup) dead.getParent()).removeView(dead);
+        }
+        try {
+            dead.destroy();
+        } catch (Exception ignored) {
+            // Ya estaba destruido.
+        }
+        web = newWeb();
         layoutOffscreen();
+        if (running && listener != null) {
+            running = false;
+            token++;
+            h.removeCallbacksAndMessages(null);
+            listener.onFinish("error", "El navegador se cerró por memoria; se reintenta");
+        }
+    }
+
+    /** El servicio detectó que la tanda no avanza: se cierra como error para que WordPress la reintente. */
+    void abort(String msg) {
+        if (running) {
+            finish("error", msg);
+        }
     }
 
     /** Sin pantalla el navegador igual necesita un tamaño para dibujar la lista. */
@@ -189,6 +237,7 @@ final class MapsScraper {
         Live.captcha = false;
         normalMode();
         this.enrichMode = false;
+        Live.beat();
         layoutOffscreen();
         nextItem();
     }
@@ -208,6 +257,7 @@ final class MapsScraper {
         Live.captcha = false;
         normalMode();
         this.enrichMode = true;
+        Live.beat();
         layoutOffscreen();
         nextSearch();
     }
@@ -250,6 +300,7 @@ final class MapsScraper {
         }
         polls++;
         web.evaluateJavascript("bing".equals(engine) ? bingJs : ("google".equals(engine) ? searchJs : ddgJs), value -> {
+            Live.beat();
             if (t != token || !running) {
                 return;
             }
@@ -408,6 +459,7 @@ final class MapsScraper {
         }
         polls++;
         web.evaluateJavascript(listJs, value -> {
+            Live.beat();
             if (t != token || !running) {
                 return;
             }
@@ -450,7 +502,7 @@ final class MapsScraper {
                 }
             }
             stale = links.size() == before ? stale + 1 : 0;
-            if (links.size() >= perQuery || r.optBoolean("end") || stale >= 5 || polls > 45) {
+            if (links.size() >= perQuery || r.optBoolean("end") || stale >= 7 || polls > 60) {
                 startVisits();
             } else {
                 h.postDelayed(() -> pollList(t), 1800 + rnd.nextInt(700));
@@ -514,6 +566,7 @@ final class MapsScraper {
         }
         polls++;
         web.evaluateJavascript(placeJs, value -> {
+            Live.beat();
             if (t != token || !running) {
                 return;
             }
