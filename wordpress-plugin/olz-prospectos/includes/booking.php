@@ -250,7 +250,7 @@ add_action(
 
 if ( ! function_exists( 'olzp_render_book_page' ) ) {
 	function olzp_render_book_page( $p ) {
-		$s     = olzp_get_settings();
+		$s     = function_exists( 'olzp_settings_for' ) ? olzp_settings_for( $p ) : olzp_get_settings();
 		$e     = function ( $t ) {
 			return htmlspecialchars( (string) $t, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' );
 		};
@@ -301,6 +301,7 @@ input,textarea{width:100%;background:#0A0B0F;border:1px solid rgba(255,255,255,.
 .note{font-size:13px;color:var(--muted);margin-top:14px}
 .empty a{color:#25D366}
 </style>
+<?php echo function_exists( 'olzp_brand_page_css' ) ? olzp_brand_page_css( $s ) : ''; ?>
 </head>
 <body>
 <div class="strip"></div>

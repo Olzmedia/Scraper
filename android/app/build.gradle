@@ -31,6 +31,7 @@ android {
             resValue 'string', 'app_name', 'OLZ Scraper'
             buildConfigField 'String', 'BRAND_WORD', '"olz.media"'
             buildConfigField 'String', 'DEFAULT_SITE', '"https://olzmedia.com"'
+            buildConfigField 'String', 'BRAND_DOTS', '"#F6C200,#F07820,#E84040,#2B59C3,#00D4D4"'
         }
         molivoco {
             dimension 'marca'
@@ -38,6 +39,7 @@ android {
             resValue 'string', 'app_name', 'Molivoco Prospectos'
             buildConfigField 'String', 'BRAND_WORD', '"molivoco"'
             buildConfigField 'String', 'DEFAULT_SITE', '"https://molivoco.com"'
+            buildConfigField 'String', 'BRAND_DOTS', '"#2B59C3,#5B8DEF"'
         }
         ilpedido {
             dimension 'marca'
@@ -45,6 +47,7 @@ android {
             resValue 'string', 'app_name', 'ilpedido Prospectos'
             buildConfigField 'String', 'BRAND_WORD', '"ilpedido"'
             buildConfigField 'String', 'DEFAULT_SITE', '"https://ilpedido.com"'
+            buildConfigField 'String', 'BRAND_DOTS', '"#E8452C,#D97706"'
         }
         agenmarka {
             dimension 'marca'
@@ -52,6 +55,7 @@ android {
             resValue 'string', 'app_name', 'Agenmarka Prospectos'
             buildConfigField 'String', 'BRAND_WORD', '"agenmarka"'
             buildConfigField 'String', 'DEFAULT_SITE', '"https://agenmarka.com"'
+            buildConfigField 'String', 'BRAND_DOTS', '"#6C3CE1,#1FA88E"'
         }
     }
 

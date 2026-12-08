@@ -37,6 +37,7 @@ if ( ! function_exists( 'olzp_brand' ) ) {
 				'domain'  => 'olzmedia.com',
 				'about'   => 'por el diagnóstico de su web que le envié',
 				'web'     => true,
+				'tag'     => '// diagnóstico web',
 			),
 			'molivoco' => array(
 				'name'    => 'Molivoco',
@@ -45,6 +46,7 @@ if ( ! function_exists( 'olzp_brand' ) ) {
 				'domain'  => 'molivoco.com',
 				'about'   => 'para publicar su negocio en Molivoco',
 				'web'     => false,
+				'tag'     => '// directorio de negocios',
 			),
 			'ilpedido' => array(
 				'name'    => 'ilpedido',
@@ -53,6 +55,7 @@ if ( ! function_exists( 'olzp_brand' ) ) {
 				'domain'  => 'ilpedido.com',
 				'about'   => 'por lo que le envié para recibir pedidos y citas por WhatsApp',
 				'web'     => false,
+				'tag'     => '// pedidos por WhatsApp',
 			),
 			'agenmarka' => array(
 				'name'    => 'Agenmarka',
@@ -61,6 +64,7 @@ if ( ! function_exists( 'olzp_brand' ) ) {
 				'domain'  => 'agenmarka.com',
 				'about'   => 'por lo que le envié para recibir citas por WhatsApp',
 				'web'     => false,
+				'tag'     => '// citas por WhatsApp',
 			),
 		);
 		$b = $all[ olzp_brand_key() ];
@@ -212,6 +216,9 @@ if ( ! function_exists( 'olzp_brand_settings' ) ) {
 		if ( 'molivoco' === $brand ) {
 			return array(
 				'from_name'     => 'Molivoco',
+				'mail_theme'    => 'claro',
+				'brand_color'   => '#1E2A4E',
+				'accent_color'  => '#2B59C3',
 				'firma'         => "Claudio Useche\nMolivoco · molivoco.com",
 				'brand_name'    => 'Molivoco',
 				'sig_role'      => 'Molivoco · Directorio de negocios',
@@ -229,6 +236,9 @@ if ( ! function_exists( 'olzp_brand_settings' ) ) {
 		if ( 'agenmarka' === $brand ) {
 			return array(
 				'from_name'     => 'Agenmarka',
+				'mail_theme'    => 'claro',
+				'brand_color'   => '#6C3CE1',
+				'accent_color'  => '#1FA88E',
 				'firma'         => "Claudio Useche\nAgenmarka · agenmarka.com",
 				'brand_name'    => 'Agenmarka',
 				'sig_role'      => 'Citas por WhatsApp',
@@ -246,6 +256,9 @@ if ( ! function_exists( 'olzp_brand_settings' ) ) {
 		if ( 'ilpedido' === $brand ) {
 			return array(
 				'offer_agenmarka' => 1,
+				'mail_theme'    => 'claro',
+				'brand_color'   => '#E8452C',
+				'accent_color'  => '#D97706',
 				'from_name'     => 'ilpedido',
 				'firma'         => "Claudio Useche\nilpedido.com · agenmarka.com",
 				'brand_name'    => 'ilpedido',
@@ -278,6 +291,17 @@ if ( ! function_exists( 'olzp_settings_for' ) ) {
 				if ( 'ilpedido' === trim( (string) $s['brand_name'] ) ) {
 					$s['brand_name'] = 'Agenmarka';
 				}
+				if ( '#E8452C' === strtoupper( (string) $s['brand_color'] ) ) { // Colores de ilpedido sin cambiar: se usan los de Agenmarka.
+					$s['brand_color']  = '#6C3CE1';
+					$s['accent_color'] = '#1FA88E';
+				}
+				$s['_tag'] = '// citas por WhatsApp';
+				if ( 'Pedidos y citas por WhatsApp' === (string) $s['sig_role'] ) {
+					$s['sig_role'] = 'Citas por WhatsApp';
+				}
+				if ( 0 === strpos( (string) $s['legal_footer'], 'ilpedido · Agenmarka' ) ) {
+					$s['legal_footer'] = 'Agenmarka · Agenda de citas por WhatsApp';
+				}
 				$s['site_url'] = 'https://agenmarka.com/';
 			} elseif ( 'agenmarka' === olzp_brand_key() ) {
 				$s['site_url'] = '' !== trim( (string) $s['site_url'] ) ? $s['site_url'] : 'https://agenmarka.com/';
@@ -286,5 +310,74 @@ if ( ! function_exists( 'olzp_settings_for' ) ) {
 			}
 		}
 		return $s;
+	}
+}
+
+if ( ! function_exists( 'olzp_brand_strip' ) ) {
+	/** Colores de la franja de arriba del correo: los cinco de OLZ Media o los de la marca. */
+	function olzp_brand_strip( $s ) {
+		$n = strtolower( preg_replace( '/[^a-z]/i', '', (string) $s['brand_name'] ) );
+		if ( 'olzmedia' === $n || '' === $n ) {
+			return array( '#F6C200', '#F07820', '#E84040', '#2B59C3', '#00D4D4' );
+		}
+		$b = olzp_hex( $s['brand_color'], '#1E2A4E' );
+		$a = olzp_hex( $s['accent_color'], $b );
+		return array( $b, $b, $b, $a, $a );
+	}
+}
+
+if ( ! function_exists( 'olzp_brand_page_css' ) ) {
+	/** En las páginas públicas (propuesta, agendar): los colores de la marca en vez de los de OLZ Media. */
+	function olzp_brand_page_css( $s ) {
+		$n = strtolower( preg_replace( '/[^a-z]/i', '', (string) $s['brand_name'] ) );
+		if ( 'olzmedia' === $n || '' === $n ) {
+			return '';
+		}
+		$b  = olzp_hex( $s['brand_color'], '#2B59C3' );
+		$a  = olzp_hex( $s['accent_color'], $b );
+		$lum = function ( $h ) {
+			$h = ltrim( $h, '#' );
+			return 0.299 * hexdec( substr( $h, 0, 2 ) ) + 0.587 * hexdec( substr( $h, 2, 2 ) ) + 0.114 * hexdec( substr( $h, 4, 2 ) );
+		};
+		$hi = $lum( $b ) >= $lum( $a ) ? $b : $a; // El más claro: se lee mejor sobre el fondo oscuro.
+		$on = olzp_text_on( $hi );
+		return '<style>:root{--yellow:' . $hi . ';--cyan:' . $a . '}'
+			. '.strip{background:linear-gradient(90deg,' . $b . ' 0%,' . $b . ' 60%,' . $a . ' 100%)}'
+			. '.dots i{background:' . $hi . '!important}.dots i:nth-child(n+3){display:none}.dots i:nth-child(2){background:' . $a . '!important}'
+			. '.yes,.go,.t.on{color:' . $on . '!important}</style>';
+	}
+}
+
+if ( ! function_exists( 'olzp_brand_steps' ) ) {
+	/** «Cómo trabajamos» de la propuesta, según lo que se vende. */
+	function olzp_brand_steps( $p ) {
+		$key = olzp_is_web_brand() ? 'web' : olzp_brand_offer( $p )['key'];
+		$all = array(
+			'web'       => array(
+				array( 'Una llamada corta', 'Entendemos su negocio, sus clientes y lo que quiere lograr.' ),
+				array( 'Le mostramos el diseño', 'En pocos días ve cómo quedará, antes de publicar nada.' ),
+				array( 'Ajustes hasta que le guste', 'Usted aprueba cada parte.' ),
+				array( 'Publicamos y lo acompañamos', 'Le dejamos todo funcionando y le enseñamos a usarlo.' ),
+			),
+			'molivoco'  => array(
+				array( 'Nos envía sus datos', 'Logo, fotos, horario, dirección y WhatsApp. Por aquí o por WhatsApp.' ),
+				array( 'Publicamos su ficha', 'La dejamos lista y en su categoría y zona el mismo día.' ),
+				array( 'Lo encuentran y le escriben', 'Las personas lo ven en Molivoco y le escriben directo a su WhatsApp.' ),
+				array( 'Ve sus resultados', 'Le mostramos cuántas personas vieron su negocio.' ),
+			),
+			'ilpedido'  => array(
+				array( 'Nos envía su menú o catálogo', 'Fotos, precios y su WhatsApp. Por aquí o por WhatsApp.' ),
+				array( 'Creamos su enlace', 'Su menú queda listo en ilpedido en uno o dos días.' ),
+				array( 'Lo comparte', 'En su WhatsApp, Instagram, Google y en un QR para el local.' ),
+				array( 'Recibe los pedidos', 'Cada pedido le llega completo a su WhatsApp; usted solo confirma.' ),
+			),
+			'agenmarka' => array(
+				array( 'Nos envía sus servicios y horarios', 'Por aquí o por WhatsApp.' ),
+				array( 'Creamos su agenda', 'Su enlace de citas queda listo en uno o dos días.' ),
+				array( 'Lo comparte', 'En su WhatsApp, Instagram y Google.' ),
+				array( 'Recibe las citas', 'Cada cita le llega a su WhatsApp, con recordatorio para el cliente.' ),
+			),
+		);
+		return isset( $all[ $key ] ) ? $all[ $key ] : $all['web'];
 	}
 }

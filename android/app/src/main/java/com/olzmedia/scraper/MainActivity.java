@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         // Marca: 5 puntos de color + olz.media
         LinearLayout brand = new LinearLayout(this);
         brand.setGravity(Gravity.CENTER_VERTICAL);
-        String[] dots = {"#F6C200", "#F07820", "#E84040", "#2B59C3", "#00D4D4"};
+        String[] dots = BuildConfig.BRAND_DOTS.split(",");
         for (String d : dots) {
             View v = new View(this);
             GradientDrawable g = new GradientDrawable();

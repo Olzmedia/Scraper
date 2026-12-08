@@ -477,7 +477,7 @@ if ( ! function_exists( 'olzp_proposal_template' ) ) {
 
 if ( ! function_exists( 'olzp_render_proposal_page' ) ) {
 	function olzp_render_proposal_page( $p ) {
-		$s     = olzp_get_settings();
+		$s     = function_exists( 'olzp_settings_for' ) ? olzp_settings_for( $p ) : olzp_get_settings();
 		$d     = olzp_proposal( $p );
 		$slug  = olzp_audit_slug( $p );
 		$e     = function ( $t ) {
@@ -501,7 +501,8 @@ if ( ! function_exists( 'olzp_render_proposal_page' ) ) {
 		$date   = date_i18n( 'j \d\e F \d\e Y', strtotime( $d['created'] ) );
 		$until  = date_i18n( 'j \d\e F', strtotime( $d['created'] ) + 15 * DAY_IN_SECONDS );
 		$pal    = function_exists( 'olzp_sector_palette' ) ? olzp_sector_palette( $p ) : array( 'niche' => '' );
-		$works  = olzp_portfolio_items( isset( $pal['niche'] ) ? $pal['niche'] : '', 3 );
+		// Los trabajos de páginas web solo tienen sentido en OLZ Media.
+		$works  = olzp_is_web_brand() ? olzp_portfolio_items( isset( $pal['niche'] ) ? $pal['niche'] : '', 3 ) : array();
 		$done   = ! empty( $d['accepted'] );
 		$audit  = ! empty( $p['audit_at'] ) ? olzp_audit_url( $p ) : '';
 		ob_start();
@@ -552,6 +553,7 @@ h2{font-family:var(--mono);font-size:17px;margin:0 0 14px}
 .foot{text-align:center;color:var(--muted2);font-size:13px;margin-top:26px}.foot a{color:var(--muted)}
 @media(max-width:560px){h1{font-size:24px}.works{grid-template-columns:1fr 1fr}.price{font-size:28px}.alt{flex-direction:column}}
 </style>
+<?php echo function_exists( 'olzp_brand_page_css' ) ? olzp_brand_page_css( $s ) : ''; ?>
 </head>
 <body>
 <div class="strip"></div>
@@ -590,10 +592,9 @@ h2{font-family:var(--mono);font-size:17px;margin:0 0 14px}
 	<section class="card">
 		<h2>Cómo trabajamos</h2>
 		<ol class="steps">
-			<li><b>Una llamada corta</b><span>Entendemos su negocio, sus clientes y lo que quiere lograr.</span></li>
-			<li><b>Le mostramos el diseño</b><span>En pocos días ve cómo quedará, antes de publicar nada.</span></li>
-			<li><b>Ajustes hasta que le guste</b><span>Usted aprueba cada parte.</span></li>
-			<li><b>Publicamos y lo acompañamos</b><span>Le dejamos todo funcionando y le enseñamos a usarlo.</span></li>
+			<?php foreach ( olzp_brand_steps( $p ) as $st ) : ?>
+			<li><b><?php echo $e( $st[0] ); ?></b><span><?php echo $e( $st[1] ); ?></span></li>
+			<?php endforeach; ?>
 		</ol>
 	</section>
 

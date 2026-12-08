@@ -61,6 +61,15 @@ if ( ! function_exists( 'olzp_logo_html' ) ) {
 			$dots .= '<td style="width:7px;height:7px;background:' . $c . ';border-radius:2px;font-size:0;line-height:0">&nbsp;</td><td style="width:1px;font-size:0">&nbsp;</td>';
 		}
 		$norm = strtolower( preg_replace( '/[^a-z]/i', '', $name ) );
+		if ( 'olzmedia' !== $norm ) {
+			// Otras marcas: cuadro de su color con la inicial + el nombre (se ve aunque el correo bloquee imágenes).
+			$bc   = olzp_hex( $s['brand_color'], '#1E2A4E' );
+			$ini  = function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $name, 0, 1 ) ) : strtoupper( substr( $name, 0, 1 ) );
+			return '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+				. '<td style="vertical-align:middle;padding-right:10px"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="width:30px;height:30px;background:' . $bc . ';border-radius:8px;font-family:' . $mono . ';font-weight:800;font-size:16px;line-height:30px;color:' . olzp_text_on( $bc ) . '">' . esc_html( $ini ) . '</td></tr></table></td>'
+				. '<td style="vertical-align:middle;font-family:' . $mono . ';font-weight:800;font-size:19px;letter-spacing:-.3px;white-space:nowrap;color:' . $ink . '">' . esc_html( $name ) . '</td>'
+				. '</tr></table>';
+		}
 		if ( 'olzmedia' === $norm ) {
 			$text = '<span style="color:' . $ink . '">olz</span><span style="color:' . esc_attr( olzp_hex( $s['accent_color'], '#00D4D4' ) ) . '">.</span><span style="color:' . $muted . '">media</span>';
 		} else {
@@ -492,13 +501,13 @@ if ( ! function_exists( 'olzp_render_email' ) ) {
 
 		// Franja con los cinco colores de la marca (celdas: Outlook no muestra degradados).
 		$strip = '';
-		foreach ( olzp_brand_palette() as $c ) {
+		foreach ( ( function_exists( 'olzp_brand_strip' ) ? olzp_brand_strip( $s ) : olzp_brand_palette() ) as $c ) {
 			$strip .= '<td width="20%" style="height:4px;background:' . $c . ';font-size:0;line-height:0">&nbsp;</td>';
 		}
 
 		$header = '<tr><td style="background:' . $head . ';padding:22px 32px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
 			. '<td style="vertical-align:middle">' . olzp_logo_html( $s, $dark ) . '</td>'
-			. '<td align="right" style="vertical-align:middle;font-family:' . $mono . ';font-size:11px;color:' . $sub . ';white-space:nowrap">// diagnóstico web</td>'
+			. '<td align="right" style="vertical-align:middle;font-family:' . $mono . ';font-size:11px;color:' . $sub . ';white-space:nowrap">' . esc_html( ! empty( $s['_tag'] ) ? $s['_tag'] : ( function_exists( 'olzp_brand' ) ? olzp_brand( 'tag' ) : '// diagnóstico web' ) ) . '</td>'
 			. '</tr></table></td></tr>';
 
 		$content = '<tr><td style="padding:30px 32px 8px;font-family:' . $sans . '">' . olzp_mail_body_blocks( $body, $p, $s ) . '</td></tr>';
