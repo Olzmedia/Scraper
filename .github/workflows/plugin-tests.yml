@@ -31,7 +31,7 @@ jobs:
         working-directory: wordpress-plugin/tests
         run: ./run-tests.sh
 
-      - name: Armar los 3 zips (OLZ Media, Molivoco, ilpedido)
+      - name: Armar los zips (OLZ Media, Molivoco, ilpedido, Agenmarka)
         working-directory: wordpress-plugin
         run: |
           mkdir -p dist

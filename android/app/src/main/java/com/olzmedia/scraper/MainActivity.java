@@ -763,7 +763,7 @@ public class MainActivity extends Activity {
             startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
             toast("Busca «Inicio automático» o «Batería → Sin restricciones»");
         } catch (Exception e) {
-            toast("Ábrelo en Ajustes → Apps → OLZ Scraper");
+            toast("Ábrelo en Ajustes → Apps → " + getString(R.string.app_name));
         }
     }
 

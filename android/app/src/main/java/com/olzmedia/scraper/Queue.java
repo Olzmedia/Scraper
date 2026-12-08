@@ -33,7 +33,7 @@ final class Queue extends SQLiteOpenHelper {
     /** La primera web conserva la base de siempre; las demás tienen la suya. */
     private static String dbName(Context c, String site) {
         String main = Prefs.get(c).getString("queue_main", "");
-        if (main.isEmpty()) {
+        if (main.isEmpty() && !site.isEmpty()) {
             Prefs.get(c).edit().putString("queue_main", site).apply();
             main = site;
         }

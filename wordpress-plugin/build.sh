@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Arma los 3 zips del plugin desde el mismo código: OLZ Media, Molivoco e ilpedido (con Agenmarka).
+# Arma los 4 zips del plugin desde el mismo código: OLZ Media, Molivoco, ilpedido (con Agenmarka) y Agenmarka sola.
 # Uso: ./build.sh [carpeta_destino]
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -22,3 +22,4 @@ build() { # marca carpeta nombre url zip
 build olzmedia olz-prospectos "OLZ Prospectos" "https://olzmedia.com" OLZ-Prospectos
 build molivoco molivoco-prospectos "Molivoco Prospectos" "https://molivoco.com" Molivoco-Prospectos
 build ilpedido ilpedido-prospectos "ilpedido Prospectos (ilpedido y Agenmarka)" "https://ilpedido.com" ilpedido-Prospectos
+build agenmarka agenmarka-prospectos "Agenmarka Prospectos" "https://agenmarka.com" Agenmarka-Prospectos

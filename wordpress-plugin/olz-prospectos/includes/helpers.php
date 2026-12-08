@@ -82,6 +82,7 @@ if ( ! function_exists( 'olzp_default_settings' ) ) {
 				'mail_shot'         => 1,
 				'mail_diag'         => 1,
 				'skip_holidays'     => 1,
+				'offer_agenmarka'   => 1,
 				'wa_daily'          => 30,
 				'mailboxes'         => '',
 				'book_enabled'      => 1,

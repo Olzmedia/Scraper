@@ -1251,6 +1251,9 @@ if ( ! function_exists( 'olzp_page_settings' ) ) {
 					<?php $field( 'Hora de inicio (0–23)', 'window_start', 'number' ); ?>
 					<?php $field( 'Hora de fin (0–23)', 'window_end', 'number' ); ?>
 				</div>
+				<?php if ( 'ilpedido' === olzp_brand_key() ) : ?>
+				<label class="olzp-check"><input type="checkbox" name="s[offer_agenmarka]" value="1" <?php checked( $s['offer_agenmarka'] ); ?>> Ofrecer Agenmarka (citas) a salud, belleza y servicios. Apágalo si Agenmarka tiene su propia web con su plugin, para no escribirle dos veces al mismo negocio.</label>
+				<?php endif; ?>
 				<label class="olzp-check"><input type="checkbox" name="s[skip_holidays]" value="1" <?php checked( $s['skip_holidays'] ); ?>> Respetar la Ley 2300: no enviar domingos ni festivos de Colombia, y solo de 7:00 a 19:00 (sábado 8:00 a 15:00)</label>
 				<p>Días de envío:
 				<?php foreach ( $days_names as $n => $l ) : ?>
@@ -1337,7 +1340,7 @@ if ( ! function_exists( 'olzp_page_settings' ) ) {
 			</section>
 
 			<section class="olzp-box" id="t-plantillas" hidden>
-				<p class="description">Variables: <?php echo olzp_is_web_brand() ? '' : '{producto} (lo que se le ofrece: ' . ( 'ilpedido' === olzp_brand_key() ? 'ilpedido o Agenmarka según el rubro' : 'Molivoco' ) . ') {enlace} (su página, con seguimiento) {beneficio} (un párrafo según el rubro) {asunto_oferta} {que_recibe} '; ?>{nombre} {ciudad} {rubro} {rubro_lc} {web} {resenas} {con_resenas} {problemas} {num_problemas} {auditoria} {remitente} {firma} {asunto} {agendar} (enlace para agendar una llamada) {parrafo_rubro} (un párrafo pensado para el rubro del negocio).</p>
+				<p class="description">Variables: <?php echo olzp_is_web_brand() ? '' : '{producto} (lo que se le ofrece: ' . ( 'ilpedido' === olzp_brand_key() ? 'ilpedido o Agenmarka según el rubro' : olzp_brand( 'name' ) ) . ') {enlace} (su página, con seguimiento) {beneficio} (un párrafo según el rubro) {asunto_oferta} {que_recibe} '; ?>{nombre} {ciudad} {rubro} {rubro_lc} {web} {resenas} {con_resenas} {problemas} {num_problemas} {auditoria} {remitente} {firma} {asunto} {agendar} (enlace para agendar una llamada) {parrafo_rubro} (un párrafo pensado para el rubro del negocio).</p>
 				<p class="description">Truco de diseño: deja <b>{auditoria}</b> solo en su párrafo para que se vea como botón, y {problemas} solo en su párrafo para que salga en un recuadro. El pie con tus datos y el enlace de baja se agregan solos.</p>
 				<p><a class="button" data-olzp-confirm="¿Volver a los textos recomendados? Se perderán tus cambios en las plantillas." href="<?php echo esc_url( olzp_action_url( 'restore_templates' ) ); ?>">Restaurar textos recomendados</a></p>
 				<?php foreach ( $tpls as $k => $l ) : ?>
@@ -1465,7 +1468,7 @@ if ( ! function_exists( 'olzp_sanitize_settings' ) ) {
 		foreach ( $def as $k => $v ) {
 			if ( 'days' === $k ) {
 				$out[ $k ] = isset( $in['days'] ) ? array_values( array_filter( array_map( 'intval', (array) $in['days'] ) ) ) : array();
-			} elseif ( in_array( $k, array( 'auto_enqueue', 'track_opens', 'verify_email', 'audit_enabled', 'notify_reply', 'notify_view', 'notify_open', 'enrich_enabled', 'sig_card', 'warmup', 'daily_summary', 'mail_shot', 'mail_diag', 'smtp_enabled', 'guess_emails', 'book_enabled', 'auto_focus', 'weekly_report', 'skip_holidays' ), true ) ) {
+			} elseif ( in_array( $k, array( 'auto_enqueue', 'track_opens', 'verify_email', 'audit_enabled', 'notify_reply', 'notify_view', 'notify_open', 'enrich_enabled', 'sig_card', 'warmup', 'daily_summary', 'mail_shot', 'mail_diag', 'smtp_enabled', 'guess_emails', 'book_enabled', 'auto_focus', 'weekly_report', 'skip_holidays', 'offer_agenmarka' ), true ) ) {
 				$out[ $k ] = empty( $in[ $k ] ) ? 0 : 1;
 			} elseif ( 'book_days' === $k ) {
 				$out[ $k ] = isset( $in['book_days'] ) ? implode( ',', array_values( array_intersect( array_map( 'intval', (array) $in['book_days'] ), range( 1, 7 ) ) ) ) : '';

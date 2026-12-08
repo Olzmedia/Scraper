@@ -60,3 +60,13 @@ if ( function_exists( 'imap_open' ) ) {
 	ok( true, 'php-imap no instalado aquí: se omite' );
 }
 unset( $GLOBALS['olzp_settings_override'] );
+
+// Agenmarka sola y el interruptor de ilpedido.
+$GLOBALS['olzp_brand_override'] = 'agenmarka';
+$pz = $mkp( 'Pizzería Roma', 'Pizzería', '[{"code":"sin_web","data":[]}]' );
+$oz = olzp_brand_offer( $pz ); $mz = olzp_compose( $pz, 1 );
+ok( 'agenmarka' === $oz['key'] && 'Agenmarka' === olzp_default_settings()['from_name'] && false !== strpos( $mz[1], 'agenmarka.com' ), 'Agenmarka sola: siempre ofrece Agenmarka' );
+$GLOBALS['olzp_brand_override'] = 'ilpedido';
+$GLOBALS['olzp_settings_override'] = array_merge( olzp_get_settings(), array( 'offer_agenmarka' => 0 ) );
+ok( null === olzp_compose( $od, 1 ) && 'ilpedido' === olzp_brand_offer( $r )['key'], 'ilpedido sin Agenmarka: no escribe a odontólogos, sí a restaurantes' );
+unset( $GLOBALS['olzp_settings_override'], $GLOBALS['olzp_brand_override'] );

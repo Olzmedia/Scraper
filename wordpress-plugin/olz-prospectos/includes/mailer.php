@@ -69,6 +69,9 @@ if ( ! function_exists( 'olzp_compose' ) ) {
 	 */
 	function olzp_compose( $p, $step = 1, $first_subject = '' ) {
 		$s = olzp_get_settings();
+		if ( function_exists( 'olzp_brand_offer' ) && 'none' === olzp_brand_offer( $p )['key'] ) {
+			return null; // Esta marca no tiene nada que ofrecerle a este rubro.
+		}
 		if ( 1 === (int) $step ) {
 			$type = olzp_message_type( olzp_decode_issues( $p['issues'] ) );
 			if ( '' === $type ) {

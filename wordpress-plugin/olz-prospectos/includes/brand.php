@@ -22,7 +22,7 @@ if ( ! defined( 'OLZP_BRAND' ) ) {
 if ( ! function_exists( 'olzp_brand_key' ) ) {
 	function olzp_brand_key() {
 		$k = isset( $GLOBALS['olzp_brand_override'] ) ? (string) $GLOBALS['olzp_brand_override'] : (string) OLZP_BRAND;
-		return in_array( $k, array( 'olzmedia', 'molivoco', 'ilpedido' ), true ) ? $k : 'olzmedia';
+		return in_array( $k, array( 'olzmedia', 'molivoco', 'ilpedido', 'agenmarka' ), true ) ? $k : 'olzmedia';
 	}
 }
 
@@ -52,6 +52,14 @@ if ( ! function_exists( 'olzp_brand' ) ) {
 				'url'     => 'https://ilpedido.com',
 				'domain'  => 'ilpedido.com',
 				'about'   => 'por lo que le envié para recibir pedidos y citas por WhatsApp',
+				'web'     => false,
+			),
+			'agenmarka' => array(
+				'name'    => 'Agenmarka',
+				'product' => 'Agenmarka Prospectos',
+				'url'     => 'https://agenmarka.com',
+				'domain'  => 'agenmarka.com',
+				'about'   => 'por lo que le envié para recibir citas por WhatsApp',
 				'web'     => false,
 			),
 		);
@@ -103,7 +111,15 @@ if ( ! function_exists( 'olzp_brand_offer' ) ) {
 					'line'    => isset( $lines[ $sector ] ) ? $lines[ $sector ] : 'Molivoco es el directorio donde las personas buscan negocios por categoría y zona: con su ficha lo encuentran, ven sus fotos, horario y ubicación, y le escriben por WhatsApp en un toque.',
 				);
 			case 'ilpedido':
-				if ( in_array( $sector, array( 'Salud', 'Belleza y bienestar', 'Servicios', 'Profesionales', 'Turismo y educación' ), true ) ) {
+			case 'agenmarka':
+				$services = in_array( $sector, array( 'Salud', 'Belleza y bienestar', 'Servicios', 'Profesionales', 'Turismo y educación' ), true );
+				$solo_ag  = 'agenmarka' === olzp_brand_key();
+				// ilpedido con «Ofrecer Agenmarka» apagado (porque Agenmarka tiene su propia web y plugin): a servicios no se les escribe.
+				$ag_on    = $solo_ag || ! function_exists( 'olzp_setting' ) || (bool) olzp_setting( 'offer_agenmarka' );
+				if ( ( $services || $solo_ag ) && ! $ag_on ) {
+					return array( 'key' => 'none', 'name' => '', 'url' => '', 'subject' => '', 'que' => '', 'line' => '' );
+				}
+				if ( $services || $solo_ag ) {
 					$lines = array(
 						'Salud'               => 'Con Agenmarka sus pacientes eligen el día y la hora en un enlace y la cita le llega a su WhatsApp, con recordatorio para que no falten. Sin llamadas perdidas ni mensajes de ida y vuelta.',
 						'Belleza y bienestar' => 'Con Agenmarka sus clientes reservan solos el servicio, el día y la hora desde un enlace en su Instagram o WhatsApp, y la cita le llega confirmada. Menos mensajes, menos citas perdidas.',
@@ -166,7 +182,7 @@ if ( ! function_exists( 'olzp_brand_templates' ) ) {
 				'wa_template'         => 'Hola, {nombre}. Soy {remitente}, de Molivoco, el directorio de negocios de {ciudad}. Me gustaría publicar su negocio con fotos, horario y su WhatsApp; el plan básico no tiene costo: {enlace} ¿Se lo dejo listo yo?',
 			);
 		}
-		if ( 'ilpedido' === $brand ) {
+		if ( 'ilpedido' === $brand || 'agenmarka' === $brand ) {
 			$open = "Hola, equipo de {nombre}:\n\nSoy {remitente}, de {producto}. Encontré su negocio en Google Maps{con_resenas} buscando {rubro_lc} en {ciudad}";
 			$tail = "\n\n{beneficio}\n\nAsí funciona y puede crear el suyo aquí:\n\n{enlace}\n\nSi le interesa, se lo dejo listo yo mismo con sus datos: solo responda este correo o escríbame por WhatsApp.";
 			return array(
@@ -210,8 +226,26 @@ if ( ! function_exists( 'olzp_brand_settings' ) ) {
 				'quick_replies' => "## Precio\nHola, {nombre}. Gracias por responder. Publicar su negocio en Molivoco no tiene costo en el plan básico; si quiere salir arriba en su categoría, el plan Destacado es {precio_desde} al mes. ¿Se lo dejo publicado hoy?\n\n## Cómo publico\nHola, {nombre}. Es muy fácil: entre a molivoco.com, toque «Publicar negocio» y llene nombre, fotos, horario y WhatsApp. Si prefiere, envíeme su logo y unas fotos y lo publico yo.\n\n## Llamada\nHola, {nombre}. Con gusto. ¿Le queda bien una llamada de 10 minutos hoy o mañana? Dígame la hora y le marco.",
 			);
 		}
+		if ( 'agenmarka' === $brand ) {
+			return array(
+				'from_name'     => 'Agenmarka',
+				'firma'         => "Claudio Useche\nAgenmarka · agenmarka.com",
+				'brand_name'    => 'Agenmarka',
+				'sig_role'      => 'Citas por WhatsApp',
+				'legal_footer'  => 'Agenmarka · Agenda de citas por WhatsApp',
+				'cta_label'     => 'Ver cómo funciona',
+				'cta_text'      => 'Hola, quiero Agenmarka para {nombre}.',
+				'min_score'     => 0,
+				'audit_enabled' => 0,
+				'mail_diag'     => 0,
+				'mail_shot'     => 0,
+				'packages'      => "Gratis | 0 | Agenda en un enlace; Citas a su WhatsApp; 1 profesional\nPro | 49.000 | Todo lo del plan Gratis; Recordatorios automáticos; Su logo y colores; Estadísticas\nEquipo | 99.000 | Todo lo de Pro; Varios profesionales y sedes; Soporte prioritario",
+				'quick_replies' => "## Precio\nHola, {nombre}. Gracias por responder. Puede empezar gratis y, si quiere recordatorios automáticos y su marca, el plan Pro es {precio_desde} al mes, sin comisiones por cita. ¿Se lo dejo listo hoy?\n\n## Cómo funciona\nHola, {nombre}. Le creo su enlace con sus servicios y horarios; usted lo comparte en WhatsApp, Instagram y Google, y cada cita le llega a su WhatsApp. Usted solo confirma.\n\n## Llamada\nHola, {nombre}. Con gusto. ¿Le queda bien una llamada de 10 minutos hoy o mañana? Dígame la hora y le marco.",
+			);
+		}
 		if ( 'ilpedido' === $brand ) {
 			return array(
+				'offer_agenmarka' => 1,
 				'from_name'     => 'ilpedido',
 				'firma'         => "Claudio Useche\nilpedido.com · agenmarka.com",
 				'brand_name'    => 'ilpedido',
@@ -235,7 +269,7 @@ if ( ! function_exists( 'olzp_settings_for' ) ) {
 	/** Ajustes para el correo de este negocio: en ilpedido, el remitente y la firma dicen Agenmarka si eso se le ofrece. */
 	function olzp_settings_for( $p, $s = null ) {
 		$s = is_array( $s ) ? $s : olzp_get_settings();
-		if ( 'ilpedido' === olzp_brand_key() && is_array( $p ) ) {
+		if ( in_array( olzp_brand_key(), array( 'ilpedido', 'agenmarka' ), true ) && is_array( $p ) ) {
 			$o = olzp_brand_offer( $p );
 			if ( 'agenmarka' === $o['key'] ) {
 				if ( 'ilpedido' === trim( (string) $s['from_name'] ) ) {
@@ -245,6 +279,8 @@ if ( ! function_exists( 'olzp_settings_for' ) ) {
 					$s['brand_name'] = 'Agenmarka';
 				}
 				$s['site_url'] = 'https://agenmarka.com/';
+			} elseif ( 'agenmarka' === olzp_brand_key() ) {
+				$s['site_url'] = '' !== trim( (string) $s['site_url'] ) ? $s['site_url'] : 'https://agenmarka.com/';
 			} elseif ( '' === trim( (string) $s['site_url'] ) || false === strpos( (string) $s['site_url'], 'ilpedido' ) ) {
 				$s['site_url'] = 'https://ilpedido.com/';
 			}

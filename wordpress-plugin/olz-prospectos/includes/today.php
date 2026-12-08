@@ -109,7 +109,8 @@ if ( ! function_exists( 'olzp_today_item' ) ) {
 			'wa'      => $p['phone'] ? olzp_wa_link( $p['phone'], $text, $p['country'] ) : '',
 			'tel'     => $tel ? 'tel:' . ( 0 === strpos( $tel, '+' ) ? $tel : '+' . olzp_wa_digits( $p['phone'], $p['country'] ) ) : '',
 			'mailto'  => $p['email'] ? 'mailto:' . $p['email'] . '?subject=' . rawurlencode( 'Re: ' . ( olzp_is_web_brand() ? 'diagnóstico de ' : olzp_brand_offer( $p )['name'] . ' para ' ) . $name ) : '',
-			'audit'   => ! empty( $p['audit_slug'] ) ? ( function_exists( 'olzp_owner_url' ) ? olzp_owner_url( olzp_audit_url( $p ) ) : olzp_audit_url( $p ) ) : '',
+			// Molivoco e ilpedido no mandan diagnóstico de web: no se muestra ese enlace.
+			'audit'   => ! empty( $p['audit_slug'] ) && olzp_is_web_brand() ? ( function_exists( 'olzp_owner_url' ) ? olzp_owner_url( olzp_audit_url( $p ) ) : olzp_audit_url( $p ) ) : '',
 			'value'   => (float) ( isset( $p['deal_value'] ) ? $p['deal_value'] : 0 ),
 			'replies' => 'respondio' === $kind && function_exists( 'olzp_quick_replies' ) ? olzp_quick_replies( $p ) : array(),
 			'propose' => in_array( $kind, array( 'respondio', 'llamar', 'seguimiento' ), true ),
@@ -214,6 +215,9 @@ if ( ! function_exists( 'olzp_today_items' ) ) {
 		// 4. Negocios sin correo: primer mensaje por WhatsApp (hasta el máximo del día).
 		$left = max( 0, (int) olzp_setting( 'wa_daily' ) - ( function_exists( 'olzp_wa_sent_today' ) ? olzp_wa_sent_today() : 0 ) );
 		foreach ( $left && function_exists( 'olzp_wa_candidates' ) ? olzp_wa_candidates( $left ) : array() as $p ) {
+			if ( function_exists( 'olzp_brand_offer' ) && 'none' === olzp_brand_offer( $p )['key'] ) {
+				continue; // Nada que ofrecerle a ese rubro en esta marca.
+			}
 			if ( empty( $p['audit_slug'] ) || empty( $p['audit_at'] ) ) {
 				olzp_update_prospect(
 					(int) $p['id'],
