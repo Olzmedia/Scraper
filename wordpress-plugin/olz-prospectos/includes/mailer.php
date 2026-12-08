@@ -769,7 +769,7 @@ if ( ! function_exists( 'olzp_imap_connect' ) ) {
 			imap_timeout( IMAP_READTIMEOUT, 20 );
 		}
 		foreach ( $tries as $t ) {
-			$imap = @imap_open( '{' . $t[0] . ':' . $port . $t[1] . '}' . $folder, $s['imap_user'], $s['imap_pass'], OP_READONLY, 1 );
+			$imap = @imap_open( '{' . $t[0] . ':' . $port . $t[1] . '}' . $folder, $s['imap_user'], $s['imap_pass'], OP_READONLY, 0 );
 			if ( $imap ) {
 				@imap_errors();
 				update_option( 'olzp_imap_ok_at', olzp_now(), false );
