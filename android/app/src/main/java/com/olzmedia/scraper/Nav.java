@@ -74,7 +74,41 @@ final class Nav {
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.setTag(bar);
         update(root);
+        fitSystemBars(root);
         return root;
+    }
+
+    /**
+     * Android 15+ dibuja la app debajo de la barra de estado y de los botones del sistema
+     * (atrás, inicio). Se deja ese espacio libre para que la barra de la app quede encima de ellos
+     * y nada quede tapado; también cuando se abre el teclado.
+     */
+    static void fitSystemBars(View root) {
+        if (android.os.Build.VERSION.SDK_INT < 35) {
+            return; // Antes de Android 15 el sistema ya deja ese espacio.
+        }
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            int top;
+            int bottom;
+            int left;
+            int right;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets bars = in.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = in.getInsets(android.view.WindowInsets.Type.ime());
+                top = bars.top;
+                bottom = Math.max(bars.bottom, ime.bottom);
+                left = bars.left;
+                right = bars.right;
+            } else {
+                top = in.getSystemWindowInsetTop();
+                bottom = in.getSystemWindowInsetBottom();
+                left = in.getSystemWindowInsetLeft();
+                right = in.getSystemWindowInsetRight();
+            }
+            v.setPadding(left, top, right, bottom);
+            return in;
+        });
+        root.requestApplyInsets();
     }
 
     /** Muestra cuántos hay para contactar hoy en la pestaña. */
