@@ -508,7 +508,7 @@ public class ScraperService extends Service implements MapsScraper.Listener {
         PendingIntent stop = PendingIntent.getService(this, 1, new Intent(this, ScraperService.class).setAction(ACTION_STOP), flags);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
         b.setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("OLZ Scraper")
+                .setContentTitle(getString(R.string.app_name))
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

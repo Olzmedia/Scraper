@@ -39,13 +39,17 @@ jobs:
             echo "::error title=Fallo al compilar el APK::$MSG"
             exit 1
           fi
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/OLZ-Scraper.apk"
+          mkdir -p "$RUNNER_TEMP/apks"
+          cp app/build/outputs/apk/olz/release/app-olz-release.apk "$RUNNER_TEMP/apks/OLZ-Scraper.apk"
+          cp app/build/outputs/apk/molivoco/release/app-molivoco-release.apk "$RUNNER_TEMP/apks/Molivoco-Prospectos.apk"
+          cp app/build/outputs/apk/ilpedido/release/app-ilpedido-release.apk "$RUNNER_TEMP/apks/ilpedido-Prospectos.apk"
+          cp app/build/outputs/apk/agenmarka/release/app-agenmarka-release.apk "$RUNNER_TEMP/apks/Agenmarka-Prospectos.apk"
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
-          name: OLZ-Scraper-apk
-          path: ${{ runner.temp }}/OLZ-Scraper.apk
+          name: Apps-Prospectos
+          path: ${{ runner.temp }}/apks/*.apk
           if-no-files-found: error
 
       - name: Publicar en la descarga fija
@@ -53,7 +57,7 @@ jobs:
         with:
           tag_name: android-latest
           name: OLZ Scraper Android (última versión)
-          body: "APK de la app OLZ Scraper para Android. Compilación ${{ github.run_number }} (${{ github.sha }})."
+          body: "Apps para Android: OLZ Scraper, Molivoco, ilpedido y Agenmarka (se pueden tener las 4 instaladas). Compilación ${{ github.run_number }} (${{ github.sha }})."
           prerelease: true
           make_latest: false
-          files: ${{ runner.temp }}/OLZ-Scraper.apk
+          files: ${{ runner.temp }}/apks/*.apk

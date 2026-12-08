@@ -19,6 +19,42 @@ android {
         versionName "1.0." + codigo
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
+    // Una app por marca: se pueden tener instaladas a la vez, cada una conectada a su web.
+    flavorDimensions = ['marca']
+    productFlavors {
+        olz {
+            dimension 'marca'
+            resValue 'string', 'app_name', 'OLZ Scraper'
+            buildConfigField 'String', 'BRAND_WORD', '"olz.media"'
+            buildConfigField 'String', 'DEFAULT_SITE', '"https://olzmedia.com"'
+        }
+        molivoco {
+            dimension 'marca'
+            applicationIdSuffix '.molivoco'
+            resValue 'string', 'app_name', 'Molivoco Prospectos'
+            buildConfigField 'String', 'BRAND_WORD', '"molivoco"'
+            buildConfigField 'String', 'DEFAULT_SITE', '"https://molivoco.com"'
+        }
+        ilpedido {
+            dimension 'marca'
+            applicationIdSuffix '.ilpedido'
+            resValue 'string', 'app_name', 'ilpedido Prospectos'
+            buildConfigField 'String', 'BRAND_WORD', '"ilpedido"'
+            buildConfigField 'String', 'DEFAULT_SITE', '"https://ilpedido.com"'
+        }
+        agenmarka {
+            dimension 'marca'
+            applicationIdSuffix '.agenmarka'
+            resValue 'string', 'app_name', 'Agenmarka Prospectos'
+            buildConfigField 'String', 'BRAND_WORD', '"agenmarka"'
+            buildConfigField 'String', 'DEFAULT_SITE', '"https://agenmarka.com"'
+        }
+    }
+
     // Siempre la misma firma: así cada APK nueva se instala encima de la anterior sin borrar datos.
     signingConfigs {
         olz {

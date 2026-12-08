@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
             brand.addView(v, lp);
         }
         TextView word = new TextView(this);
-        word.setText("  olz.media");
+        word.setText("  " + BuildConfig.BRAND_WORD);
         word.setTextColor(TEXT);
         word.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         word.setTextSize(16);
@@ -220,8 +220,8 @@ public class MainActivity extends Activity {
 
         LinearLayout cn = card(settingsBox);
         cn.addView(label("Dirección de tu web", TEXT, 14));
-        site = input("https://olzmedia.com", InputType.TYPE_TEXT_VARIATION_URI);
-        site.setText(Prefs.site(this));
+        site = input(BuildConfig.DEFAULT_SITE, InputType.TYPE_TEXT_VARIATION_URI);
+        site.setText(Prefs.site(this).isEmpty() ? BuildConfig.DEFAULT_SITE : Prefs.site(this));
         cn.addView(site);
         cn.addView(label("Clave del teléfono (WordPress → Prospectos → Teléfono). Puedes guardar varias webs (OLZ Media, Molivoco, ilpedido) y cambiar arriba.", TEXT, 14));
         key = input("64 letras y números", InputType.TYPE_TEXT_VARIATION_PASSWORD);
