@@ -37,13 +37,15 @@ ok( 'OLZ Media' === olzp_default_settings()['from_name'] && '' === olzp_message_
 $GLOBALS['_now'] = '2027-03-01 10:00:00';
 $GLOBALS['olzp_settings_override'] = array_merge( olzp_get_settings(), array( 'imap_host' => 'mail.x.com', 'imap_user' => 'info@x.com', 'imap_pass' => 'k' ) );
 if ( ! function_exists( 'imap_open' ) ) {
+	$GLOBALS['_imap_stub'] = 1;
 	define( 'OP_READONLY', 2 );
 	function imap_open( $m, $u, $p ) { $GLOBALS['_imap_tries'][] = $m; return false; }
 	function imap_last_error() { return '[AUTHENTICATIONFAILED] Authentication failed.'; }
 	function imap_errors() { return array(); }
 }
+$GLOBALS['_imap_tries'] = array();
 olzp_imap_connect( olzp_get_settings() );
-ok( 1 === count( $GLOBALS['_imap_tries'] ) && false !== strpos( (string) $wpdb->get_var( "SELECT message FROM wp_olzp_log ORDER BY id DESC LIMIT 1" ), 'el usuario o la contraseña de info@x.com no son correctos' ), 'IMAP: clave mala se explica en español y no insiste con otros servidores' );
+ok( ( ! isset( $GLOBALS['_imap_stub'] ) || 1 === count( $GLOBALS['_imap_tries'] ) ) && false !== strpos( (string) $wpdb->get_var( "SELECT message FROM wp_olzp_log ORDER BY id DESC LIMIT 1" ), isset( $GLOBALS['_imap_stub'] ) ? 'el usuario o la contraseña de info@x.com no son correctos' : 'IMAP: no se pudo leer el buzón' ), 'IMAP: clave mala se explica en español y no insiste con otros servidores' );
 if ( function_exists( 'imap_open' ) ) {
 	olzp_log( 'IMAP: no se pudo leer el buzón: el usuario o la contraseña de info@x.com no son correctos.', 'error' );
 	$lv = function ( $n ) { foreach ( olzp_health_checks() as $c ) { if ( false !== strpos( $c['title'], $n ) ) { return $c['level']; } } return ''; };

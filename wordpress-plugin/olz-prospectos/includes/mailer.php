@@ -764,6 +764,10 @@ if ( ! function_exists( 'olzp_imap_connect' ) ) {
 			$tries[] = array( 'mail.' . $dom, '/imap/ssl/novalidate-cert' );
 		}
 		$errs = array();
+		if ( function_exists( 'imap_timeout' ) && defined( 'IMAP_OPENTIMEOUT' ) ) {
+			imap_timeout( IMAP_OPENTIMEOUT, 15 ); // Que un servidor caído no se coma el ciclo.
+			imap_timeout( IMAP_READTIMEOUT, 20 );
+		}
 		foreach ( $tries as $t ) {
 			$imap = @imap_open( '{' . $t[0] . ':' . $port . $t[1] . '}' . $folder, $s['imap_user'], $s['imap_pass'], OP_READONLY, 1 );
 			if ( $imap ) {
