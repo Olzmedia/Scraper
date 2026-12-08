@@ -749,6 +749,50 @@ if ( ! function_exists( 'olzp_imap_text' ) ) {
 	}
 }
 
+if ( ! function_exists( 'olzp_imap_connect' ) ) {
+	/**
+	 * Abre el buzón probando lo que suele fallar en hostings compartidos: certificado a nombre de otro
+	 * servidor (se reintenta sin validarlo) y el servidor mail.su-dominio. Deja el error en español.
+	 */
+	function olzp_imap_connect( $s ) {
+		$host   = trim( (string) $s['imap_host'] );
+		$port   = (int) $s['imap_port'] ? (int) $s['imap_port'] : 993;
+		$folder = trim( (string) $s['imap_folder'] ) ? trim( (string) $s['imap_folder'] ) : 'INBOX';
+		$dom    = substr( strrchr( (string) $s['imap_user'], '@' ), 1 );
+		$tries  = array( array( $host, '/imap/ssl' ), array( $host, '/imap/ssl/novalidate-cert' ) );
+		if ( $dom && 'mail.' . $dom !== $host ) {
+			$tries[] = array( 'mail.' . $dom, '/imap/ssl/novalidate-cert' );
+		}
+		$errs = array();
+		foreach ( $tries as $t ) {
+			$imap = @imap_open( '{' . $t[0] . ':' . $port . $t[1] . '}' . $folder, $s['imap_user'], $s['imap_pass'], OP_READONLY, 1 );
+			if ( $imap ) {
+				@imap_errors();
+				update_option( 'olzp_imap_ok_at', olzp_now(), false );
+				return $imap;
+			}
+			$e      = (string) imap_last_error();
+			$errs[] = $e;
+			@imap_errors();
+			if ( preg_match( '/AUTHENTICATIONFAILED|authentication failed|Invalid credentials|LOGIN failed|Login failure/i', $e ) ) {
+				break; // Usuario o clave: no tiene sentido probar otros servidores.
+			}
+		}
+		$last = end( $errs );
+		if ( preg_match( '/AUTHENTICATIONFAILED|authentication failed|Invalid credentials|LOGIN failed|Login failure/i', $last ) ) {
+			$why = 'el usuario o la contraseña de ' . $s['imap_user'] . ' no son correctos';
+		} elseif ( preg_match( '/certificate/i', implode( ' ', $errs ) ) ) {
+			$why = 'el certificado del servidor no es válido';
+		} elseif ( preg_match( '/connect|timed out|resolve|refused/i', $last ) ) {
+			$why = 'no se pudo conectar con ' . $host . ':' . $port . ' (revisa el servidor y que el puerto sea 993)';
+		} else {
+			$why = $last;
+		}
+		olzp_log( 'IMAP: no se pudo leer el buzón: ' . $why . '. [' . substr( $last, 0, 120 ) . ']', 'error' );
+		return false;
+	}
+}
+
 if ( ! function_exists( 'olzp_imap_check' ) ) {
 	/**
 	 * Lee el buzón: respuestas detienen los seguimientos y rebotes excluyen el correo.
@@ -760,10 +804,8 @@ if ( ! function_exists( 'olzp_imap_check' ) ) {
 			return 0;
 		}
 		olzp_live( 'respuestas', 'Revisando el buzón por respuestas y rebotes' );
-		$mailbox = '{' . $s['imap_host'] . ':' . (int) $s['imap_port'] . '/imap/ssl}' . $s['imap_folder'];
-		$imap    = @imap_open( $mailbox, $s['imap_user'], $s['imap_pass'], OP_READONLY, 1 );
+		$imap = olzp_imap_connect( $s );
 		if ( ! $imap ) {
-			olzp_log( 'IMAP: no se pudo conectar (' . imap_last_error() . ')', 'error' );
 			return 0;
 		}
 		$since = gmdate( 'j-M-Y', time() - 3 * DAY_IN_SECONDS );

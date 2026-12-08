@@ -32,3 +32,25 @@ ok( false !== strpos( $m3[1], 'Agenmarka para recibir citas' ), 'seguimiento con
 
 unset( $GLOBALS['olzp_brand_override'] );
 ok( 'OLZ Media' === olzp_default_settings()['from_name'] && '' === olzp_message_type( array() ), 'sin marca: OLZ Media igual que antes' );
+
+// IMAP: el aviso se quita cuando vuelve a conectar.
+$GLOBALS['_now'] = '2027-03-01 10:00:00';
+$GLOBALS['olzp_settings_override'] = array_merge( olzp_get_settings(), array( 'imap_host' => 'mail.x.com', 'imap_user' => 'info@x.com', 'imap_pass' => 'k' ) );
+if ( ! function_exists( 'imap_open' ) ) {
+	define( 'OP_READONLY', 2 );
+	function imap_open( $m, $u, $p ) { $GLOBALS['_imap_tries'][] = $m; return false; }
+	function imap_last_error() { return '[AUTHENTICATIONFAILED] Authentication failed.'; }
+	function imap_errors() { return array(); }
+}
+olzp_imap_connect( olzp_get_settings() );
+ok( 1 === count( $GLOBALS['_imap_tries'] ) && false !== strpos( (string) $wpdb->get_var( "SELECT message FROM wp_olzp_log ORDER BY id DESC LIMIT 1" ), 'el usuario o la contraseña de info@x.com no son correctos' ), 'IMAP: clave mala se explica en español y no insiste con otros servidores' );
+if ( function_exists( 'imap_open' ) ) {
+	olzp_log( 'IMAP: no se pudo leer el buzón: el usuario o la contraseña de info@x.com no son correctos.', 'error' );
+	$lv = function ( $n ) { foreach ( olzp_health_checks() as $c ) { if ( false !== strpos( $c['title'], $n ) ) { return $c['level']; } } return ''; };
+	ok( 'bad' === $lv( 'No se pudo leer el correo de respuestas' ), 'avisa el error de IMAP' );
+	update_option( 'olzp_imap_ok_at', '2027-03-01 10:05:00' );
+	ok( 'ok' === $lv( 'Lectura de respuestas configurada' ), 'después de conectar bien, el aviso se quita' );
+} else {
+	ok( true, 'php-imap no instalado aquí: se omite' );
+}
+unset( $GLOBALS['olzp_settings_override'] );

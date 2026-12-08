@@ -122,8 +122,13 @@ if ( ! function_exists( 'olzp_health_checks' ) ) {
 		} elseif ( ! function_exists( 'imap_open' ) ) {
 			$add( 'bad', 'Tu hosting no tiene la extensión IMAP de PHP', 'Pídele a tu hosting que active «php-imap». Sin eso no se leen respuestas ni rebotes.' );
 		} else {
-			$err = $wpdb->get_var( $wpdb->prepare( 'SELECT message FROM ' . olzp_table( 'log' ) . " WHERE level = 'error' AND message LIKE %s AND created_at >= %s ORDER BY id DESC LIMIT 1", 'IMAP%', gmdate( 'Y-m-d H:i:s', $now - 3 * HOUR_IN_SECONDS ) ) );
-			$err ? $add( 'bad', 'No se pudo leer el correo de respuestas', $err . ' Revisa usuario y contraseña en Ajustes → Avisos.' ) : $add( 'ok', 'Lectura de respuestas configurada' );
+			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT message, created_at FROM ' . olzp_table( 'log' ) . " WHERE level = 'error' AND message LIKE %s AND created_at >= %s ORDER BY id DESC LIMIT 1", 'IMAP%', gmdate( 'Y-m-d H:i:s', $now - 3 * HOUR_IN_SECONDS ) ), ARRAY_A );
+			$okat = (string) get_option( 'olzp_imap_ok_at', '' );
+			if ( $row && ( '' === $okat || $okat < $row['created_at'] ) ) {
+				$add( 'bad', 'No se pudo leer el correo de respuestas', $row['message'] . ' Corrígelo en Ajustes → Respuestas (servidor, puerto 993, usuario y contraseña). Si usas «Tu hosting» en Envío, la contraseña de la Clave SMTP sirve para las dos.' );
+			} else {
+				$add( 'ok', 'Lectura de respuestas configurada' );
+			}
 		}
 
 		// 6. Errores recientes

@@ -1122,7 +1122,8 @@ if ( ! function_exists( 'olzp_page_settings' ) ) {
 				$tv = 'mailboxes' === $name && function_exists( 'olzp_mailboxes_masked' ) ? olzp_mailboxes_masked( (string) $s[ $name ] ) : (string) $s[ $name ];
 				echo '<textarea name="s[' . esc_attr( $name ) . ']" rows="4">' . esc_textarea( $tv ) . '</textarea>';
 			} else {
-				echo '<input type="' . esc_attr( $type ) . '" name="s[' . esc_attr( $name ) . ']" value="' . esc_attr( (string) $s[ $name ] ) . '" autocomplete="off">';
+				// «new-password»: que el navegador no meta aquí tu clave de WordPress (con «off» Chrome igual la rellena).
+				echo '<input type="' . esc_attr( $type ) . '" name="s[' . esc_attr( $name ) . ']" value="' . esc_attr( (string) $s[ $name ] ) . '" autocomplete="' . ( 'password' === $type ? 'new-password' : 'off' ) . '" data-lpignore="true">';
 			}
 			echo '</label>';
 			if ( $help ) {
@@ -1377,6 +1378,7 @@ if ( ! function_exists( 'olzp_page_settings' ) ) {
 					<?php $field( 'Contraseña', 'imap_pass', 'password' ); ?>
 				</div>
 				<?php $field( 'Carpeta', 'imap_folder' ); ?>
+				<p><a class="button" href="<?php echo esc_url( olzp_action_url( 'imap_test' ) ); ?>">Probar conexión</a> <span class="description">Guarda primero. Con «Tu hosting» en Envío, si dejas la contraseña vacía se usa la Clave SMTP.</span></p>
 			</section>
 
 			<section class="olzp-box" id="t-contacto" hidden>
@@ -1973,6 +1975,26 @@ if ( ! function_exists( 'olzp_handle_action' ) ) {
 				olzp_sales_move( $did, isset( $_POST['stage'] ) ? sanitize_key( wp_unslash( $_POST['stage'] ) ) : '', isset( $_POST['value'] ) ? wp_unslash( $_POST['value'] ) : null );
 				olzp_flash( 'Guardado.' );
 				$back = olzp_admin_url( 'olzp-ventas' );
+				break;
+
+			case 'imap_test':
+				$s0 = olzp_get_settings();
+				if ( '' === trim( (string) $s0['imap_host'] ) || '' === trim( (string) $s0['imap_user'] ) || '' === (string) $s0['imap_pass'] ) {
+					olzp_flash( 'Falta el servidor, el usuario o la contraseña.', 'error' );
+				} elseif ( ! function_exists( 'imap_open' ) ) {
+					olzp_flash( 'Tu hosting no tiene la extensión IMAP de PHP: pídele que active «php-imap».', 'error' );
+				} else {
+					$im = olzp_imap_connect( $s0 );
+					if ( $im ) {
+						$cnt = (int) imap_num_msg( $im );
+						imap_close( $im );
+						olzp_flash( 'Conectado al buzón ' . $s0['imap_user'] . ' (' . $cnt . ' correos). Las respuestas se leen cada 10 minutos.', 'success' );
+					} else {
+						global $wpdb;
+						olzp_flash( (string) $wpdb->get_var( 'SELECT message FROM ' . olzp_table( 'log' ) . " WHERE message LIKE 'IMAP%' ORDER BY id DESC LIMIT 1" ), 'error' );
+					}
+				}
+				$back = olzp_admin_url( 'olzp-ajustes' ) . '#t-buzon';
 				break;
 
 			case 'mailbox_test':
