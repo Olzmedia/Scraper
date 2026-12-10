@@ -15,7 +15,6 @@ recientes de tu bandeja (IMAP, solo lectura) y:
     global de bajas y el lead pasa a "Rechazó".
 """
 import re
-import json
 import datetime
 
 CATEGORIAS = {
@@ -173,17 +172,22 @@ def revisar(motor, c):
     import secuencias as sq
     if not c.get("imap_host"):
         return False
+    from perfiles import LOCK
     envios = motor.cargar("envios.json", {})
     vivos = {u: s for u, s in envios.items() if s.get("historial")}
     if not vivos:
         return False
     desde = min(sq._dt(s["inicio"]) for s in vivos.values()).date() - datetime.timedelta(days=1)
-    mensajes = ce.leer_recientes(c, desde)
-    eventos = procesar(mensajes, envios, lambda e: sq.agregar_baja(motor.ctx.dir_datos(), e),
-                       motor.ctx.ia_conf())
+    mensajes = ce.leer_recientes(c, desde)          # puede tardar: fuera del candado
+    ia_conf = motor.ctx.ia_conf()
+    with LOCK:
+        envios = motor.cargar("envios.json", {})    # versión fresca
+        eventos = procesar(mensajes, envios, lambda e: sq.agregar_baja(motor.ctx.dir_datos(), e),
+                           ia_conf)
+        if eventos:
+            motor.guardar("envios.json", envios)
     if not eventos:
         return False
-    motor.guardar("envios.json", envios)
     leads = motor.ctx.leads_por_url()
     for u, tipo, cat in eventos:
         nombre = (leads.get(u) or {}).get("nombre", u)

@@ -142,7 +142,11 @@ def lista(c):
 def _conectar_smtp(c, timeout=30):
     ctx = ssl.create_default_context()
     usuario = c.get("usuario") or c["email"]
-    clave = descifrar(c.get("clave_cifrada", ""))
+    try:
+        clave = descifrar(c.get("clave_cifrada", ""))
+    except Exception:
+        raise RuntimeError("No se pudo leer la contraseña guardada (¿otro usuario o computador?). "
+                           "Vuelve a escribirla en Ajustes → Correo de envío.") from None
     if c.get("smtp_ssl", True):
         s = smtplib.SMTP_SSL(c["smtp_host"], int(c["smtp_port"]), timeout=timeout, context=ctx)
     else:
@@ -156,14 +160,29 @@ def _conectar_smtp(c, timeout=30):
     return s
 
 
+RE_EMAIL_OK = re.compile(r"^[A-Za-z0-9._%+\-']+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
+
+
+def email_valido(e):
+    return bool(e) and len(e) <= 254 and bool(RE_EMAIL_OK.match(e.strip()))
+
+
+def _linea(t, maximo=200):
+    """Una sola línea: evita que un asunto con saltos de línea rompa las cabeceras."""
+    return re.sub(r"[\r\n\t]+", " ", str(t or "")).strip()[:maximo]
+
+
 def construir(c, para, asunto, cuerpo, adjunto=None, en_respuesta_a="", referencias=""):
     """EmailMessage listo para enviar + su Message-ID."""
+    if not email_valido(para):
+        raise ValueError(f"Dirección de correo no válida: {para!r}")
+    asunto = _linea(asunto) or "(sin asunto)"
     m = EmailMessage()
     dominio = c["email"].split("@")[-1] or "localhost"
     mid = email.utils.make_msgid(domain=dominio)
     m["Message-ID"] = mid
-    m["From"] = email.utils.formataddr((c.get("nombre") or "", c["email"]))
-    m["To"] = para
+    m["From"] = email.utils.formataddr((_linea(c.get("nombre"), 80), c["email"]))
+    m["To"] = para.strip()
     m["Subject"] = asunto
     m["Date"] = email.utils.formatdate(localtime=True)
     m["List-Unsubscribe"] = f"<mailto:{c['email']}?subject=baja>"
