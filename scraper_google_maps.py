@@ -834,7 +834,6 @@ def construir_excel(carpeta_temp, archivo_salida):
     ws.append(frow)
 
     # ---- Hojas por nicho (ordenadas por score) ----
-    idx = {n: i for i, n in enumerate(CAMPOS)}
     for archivo in archivos:
         nicho = archivo[:-4]
         ws = wb.create_sheet(title=nicho[:31])

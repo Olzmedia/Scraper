@@ -34,6 +34,7 @@ Funciones de captación:
 | Archivo | Para qué sirve |
 |---------|----------------|
 | `app_web.py` | La aplicación (dashboard) — **entrada principal** |
+| `AUDITORIA.md` | Auditoría de cierre v6.0.0: hallazgos, correcciones y pruebas |
 | `web/index.html` | La interfaz visual (HTML/CSS/JS) |
 | `scraper_google_maps.py` | Motor de scraping |
 | `alojamientos.py`, `scraper_booking.py`, `scraper_airbnb.py`, `busqueda_web.py` | Fuentes Booking / Airbnb + contactos vía Maps |

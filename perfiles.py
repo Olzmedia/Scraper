@@ -10,6 +10,7 @@ import re
 import csv
 import json
 import shutil
+import threading
 
 import scraper_google_maps as motor
 
@@ -331,6 +332,21 @@ def guardar_contactados(nombre, lista):
     with open(os.path.join(p, "contactados.json"), "w", encoding="utf-8") as f:
         json.dump(lista or [], f, ensure_ascii=False)
     return True
+
+
+# Un solo candado para todos los "leer → modificar → guardar" de archivos del perfil.
+# Lo usan la interfaz (hilos de pywebview), el motor de envío y las tareas en lote:
+# sin él, uno pisaba los cambios del otro (ej. inscribir leads mientras se envía).
+LOCK = threading.RLock()
+
+
+def actualizar_json(nombre, archivo, fn, defecto=None):
+    """Carga, aplica fn(datos) y guarda, todo bajo el candado. Devuelve lo que fn devuelva."""
+    with LOCK:
+        d = cargar_json(nombre, archivo, defecto)
+        r = fn(d)
+        guardar_json(nombre, archivo, d)
+        return r
 
 
 # ---------- archivos JSON genéricos del perfil (mensajes IA, informes, logo) ----------

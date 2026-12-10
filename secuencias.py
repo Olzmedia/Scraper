@@ -315,6 +315,62 @@ class MotorEnvios:
             return self._enviar_siguiente(c, ahora)
 
     def _enviar_siguiente(self, c, ahora):
+        """Prepara (con candado), envía (sin candado: puede tardar) y guarda solo los
+        cambios de ESE lead sobre el archivo recién leído, para no pisar lo que la
+        interfaz haya hecho mientras tanto (inscribir, pausar, quitar…)."""
+        import correo_envio as ce
+        from perfiles import LOCK
+        with LOCK:
+            preparado = self._preparar(c, ahora)
+        if not preparado:
+            return None
+        u, st, lead, msg, mid, asunto, adjunto, i, n_pasos, dias_sig = preparado
+        enviar = self.enviar_fn or (lambda cfg, ms: ce.enviar(cfg, ms))
+        try:
+            errores = enviar(c, [msg])
+        except Exception as e:
+            errores = {0: str(e)[:200]}
+        reg = {"paso": i, "fecha": _iso(ahora), "asunto": asunto, "message_id": mid,
+               "adjunto": os.path.basename(adjunto) if adjunto else ""}
+        with LOCK:
+            envios = self.cargar("envios.json", {})
+            st = envios.get(u)
+            if st is None:                     # lo quitaron de la secuencia mientras se enviaba
+                st = {"estado": "quitada", "historial": [], "email": msg["To"]}
+                envios[u] = st
+            if 0 in errores:
+                reg.update(ok=False, error=errores[0])
+                st.setdefault("historial", []).append(reg)
+                st["errores"] = st.get("errores", 0) + 1
+                if st.get("estado") == "activa":
+                    if "rechazado" in errores[0] or st["errores"] >= 3:
+                        st["estado"] = "error"
+                    else:
+                        st["proximo"] = _iso(ahora + datetime.timedelta(minutes=30))
+                self.ctx.log(f"✗ 📨 {lead.get('nombre')}: {errores[0]}")
+            else:
+                reg["ok"] = True
+                st.setdefault("historial", []).append(reg)
+                st["paso"] = i + 1
+                n = self.sumar()
+                if st.get("estado") == "activa":
+                    if dias_sig is not None:
+                        base = _dt(st["inicio"]) + datetime.timedelta(days=dias_sig)
+                        st["proximo"] = _iso(max(base, ahora + datetime.timedelta(hours=12)))
+                    else:
+                        st["estado"] = "terminada"
+                self.ctx.seguimiento_set_etapa(u, "contactado" if i == 0 else "seguimiento")
+                self.estado["hoy"] = n
+                self.ctx.log(f"📨 {lead.get('nombre')}: paso {i + 1}/{n_pasos} enviado a "
+                             f"{st.get('email')} ({n}/{c.get('limite_diario', 30)} hoy)")
+            self.guardar("envios.json", envios)
+        pausa = random.randint(int(c.get("pausa_min", 90)), int(c.get("pausa_max", 240)))
+        self.proximo_permitido = ahora + datetime.timedelta(seconds=pausa)
+        self.rev += 1
+        return u
+
+    def _preparar(self, c, ahora):
+        """Elige el siguiente lead y arma su correo. None si no hay nada que enviar."""
         import correo_envio as ce
         envios = self.cargar("envios.json", {})
         leads = self.ctx.leads_por_url()
@@ -323,9 +379,7 @@ class MotorEnvios:
             if st.get("estado") != "activa" or _dt(st.get("proximo")) > ahora:
                 continue
             l = leads.get(u)
-            if not l:
-                continue
-            if not en_horario(l, c, ahora):
+            if not l or not en_horario(l, c, ahora):
                 continue
             pendientes.append((_dt(st["proximo"]), u))
         if not pendientes:
@@ -338,8 +392,8 @@ class MotorEnvios:
         u = pendientes[0][1]
         st, lead = envios[u], leads[u]
         bajas = cargar_bajas(self.ctx.dir_datos())
-        if es_baja(bajas, st["email"]):
-            st["estado"] = "baja"
+        if es_baja(bajas, st["email"]) or not ce.email_valido(st["email"]):
+            st["estado"] = "baja" if es_baja(bajas, st["email"]) else "error"
             self.guardar("envios.json", envios)
             self.rev += 1
             return None
@@ -375,39 +429,5 @@ class MotorEnvios:
         msg, mid = ce.construir(c, st["email"], asunto, cuerpo, adjunto,
                                 en_respuesta_a=ids[-1] if ids else "",
                                 referencias=" ".join(ids[:-1]))
-        enviar = self.enviar_fn or (lambda cfg, ms: ce.enviar(cfg, ms))
-        try:
-            errores = enviar(c, [msg])
-        except Exception as e:
-            errores = {0: str(e)[:200]}
-        reg = {"paso": i, "fecha": _iso(ahora), "asunto": asunto, "message_id": mid,
-               "adjunto": os.path.basename(adjunto) if adjunto else ""}
-        if 0 in errores:
-            reg.update(ok=False, error=errores[0])
-            st["historial"].append(reg)
-            st["errores"] = st.get("errores", 0) + 1
-            if "rechazado" in errores[0] or st["errores"] >= 3:
-                st["estado"] = "error"
-            else:
-                st["proximo"] = _iso(ahora + datetime.timedelta(minutes=30))
-            self.ctx.log(f"✗ 📨 {lead.get('nombre')}: {errores[0]}")
-        else:
-            reg["ok"] = True
-            st["historial"].append(reg)
-            st["paso"] = i + 1
-            n = self.sumar()
-            if i + 1 < len(pasos):
-                dias = int(pasos[i + 1].get("dia", 3))
-                base = _dt(st["inicio"]) + datetime.timedelta(days=dias)
-                st["proximo"] = _iso(max(base, ahora + datetime.timedelta(hours=12)))
-            else:
-                st["estado"] = "terminada"
-            self.ctx.seguimiento_set_etapa(u, "contactado" if i == 0 else "seguimiento")
-            self.estado["hoy"] = n
-            self.ctx.log(f"📨 {lead.get('nombre')}: paso {i + 1}/{len(pasos)} enviado a "
-                         f"{st['email']} ({n}/{c.get('limite_diario', 30)} hoy)")
-        self.guardar("envios.json", envios)
-        pausa = random.randint(int(c.get("pausa_min", 90)), int(c.get("pausa_max", 240)))
-        self.proximo_permitido = ahora + datetime.timedelta(seconds=pausa)
-        self.rev += 1
-        return u
+        dias_sig = int(pasos[i + 1].get("dia", 3)) if i + 1 < len(pasos) else None
+        return u, dict(st), lead, msg, mid, msg["Subject"], adjunto, i, len(pasos), dias_sig

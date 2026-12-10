@@ -399,8 +399,8 @@ def generar(lead, mis, ruta_pdf, escritorio=None, celular=None):
     c.setFillColor(white)
     c.setFont("Helvetica-Bold", 17)
     c.drawString(M + 8 * mm, yb + caja - 19 * mm, servicio)
-    texto = (f"Si le interesa, le mostramos en una llamada corta cómo quedaría y cuánto "
-             f"costaría, sin compromiso.")
+    texto = ("Si le interesa, le mostramos en una llamada corta cómo quedaría y cuánto "
+             "costaría, sin compromiso.")
     _parrafo(c, texto, M + 8 * mm, yb + caja - 27 * mm, W - 2 * M - 16 * mm, tam=9.5,
              color=HexColor("#C9CDD2"))
     datos = [mis.get("mi_nombre"), mis.get("mi_telefono"), mis.get("mi_email"),

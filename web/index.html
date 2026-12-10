@@ -893,7 +893,12 @@ function refrescarNichos(){const sel=document.getElementById('fNicho');const a=s
   sel.innerHTML='<option value="">Todos los nichos</option>'+set.map(n=>`<option>${n}</option>`).join('');sel.value=a;}
 function togglePill(id){pills[id]=!pills[id];document.getElementById(id).classList.toggle('on',pills[id]);render();}
 function ordenar(c){if(orden.campo===c)orden.desc=!orden.desc;else{orden.campo=c;orden.desc=true;}render();}
-function esc(s){return(s||'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function esc(s){return(s??'').toString().replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+/* dato → argumento JS seguro dentro de un atributo onclick="…" (los datos vienen de internet) */
+function jsq(s){return esc(JSON.stringify(String(s??'')));}
+/* solo enlaces http(s), correo y teléfono: bloquea "javascript:" y similares */
+function safeUrl(u){u=String(u??'').trim();if(!u)return'#';if(/^(https?:|mailto:|tel:)/i.test(u))return esc(u);
+  if(/^[a-z][a-z0-9+.-]*:/i.test(u))return'#';return esc('https://'+u.replace(/^\/+/,''));}
 /* respaldo para leads de versiones anteriores (sin pais_tel): por el código +NN */
 const CODIGOS_TEL={'1809':'DO','1829':'DO','1849':'DO','1787':'PR','1939':'PR','1':'US','7':'RU','20':'EG','27':'ZA','30':'GR','31':'NL','32':'BE','33':'FR','34':'ES','36':'HU','39':'IT','40':'RO','41':'CH','43':'AT','44':'GB','45':'DK','46':'SE','47':'NO','48':'PL','49':'DE','51':'PE','52':'MX','53':'CU','54':'AR','55':'BR','56':'CL','57':'CO','58':'VE','351':'PT','352':'LU','353':'IE','354':'IS','356':'MT','357':'CY','358':'FI','359':'BG','370':'LT','371':'LV','372':'EE','380':'UA','385':'HR','386':'SI','420':'CZ','421':'SK','502':'GT','503':'SV','504':'HN','505':'NI','506':'CR','507':'PA','591':'BO','593':'EC','595':'PY','598':'UY','90':'TR'};
 function isoDeNumero(n){const d=(n||'').trim();if(!d.startsWith('+'))return'';const x=d.replace(/[^\d]/g,'');
@@ -908,7 +913,7 @@ function mailc(l){if(!l.email)return'—';const b=l.email_estado==='válido'?'b-
   return `<a class="link" href="mailto:${esc(l.email.split(';')[0])}">${esc(l.email.split(';')[0])}</a> <span class="bdg ${b}">${esc(l.email_estado||'?')}</span>`;}
 function webc(l){if(l.sin_web)return '<span class="bdg b-warn">sin web</span>';
   const b=l.web_activa==='sí'?'b-ok':l.web_activa==='no'?'b-bad':'';
-  return `<a class="link" href="${esc(l.sitio_web)}" target="_blank">web</a>${b?` <span class="bdg ${b}">${l.web_activa}</span>`:''}`;}
+  return `<a class="link" href="${safeUrl(l.sitio_web)}" target="_blank">web</a>${b?` <span class="bdg ${b}">${esc(l.web_activa)}</span>`:''}`;}
 function actc(a){const m={activo:'b-ok',moderado:'b-warn',bajo:'b-warn'};return a?`<span class="bdg ${m[a]||''}">${esc(a)}</span>`:'—';}
 function render(){const q=document.getElementById('buscar').value.toLowerCase();const fn=document.getElementById('fNicho').value;
   let rows=LEADS.filter(l=>{if(q&&!(`${l.nombre} ${l.categoria}`.toLowerCase().includes(q)))return false;
@@ -925,7 +930,7 @@ function render(){const q=document.getElementById('buscar').value.toLowerCase();
   document.getElementById('vacio').style.display=rows.length?'none':'block';
   const MAX=250,total=rows.length,visibles=rows.slice(0,MAX);
   document.getElementById('tbody').innerHTML=visibles.map(l=>{const sc=parseFloat(l.score||0);const cls=sc>=5?'s-hi':sc>=3?'s-md':'s-lo';const et=etapa(l.url_maps);const done=(et==='publicado'||et==='rechazo')?'done':et==='acepto'?'ok-row':'';
-    return `<tr class="${done}"><td><span class="score ${cls}">${l.score||0}</span></td>
+    return `<tr class="${done}"><td><span class="score ${cls}">${esc(l.score||0)}</span></td>
       <td><div class="name">${esc(l.nombre)}</div><div class="cat">${l.fuente?`<span class="bdg bdg-src">${esc(l.fuente)}</span> `:''}${esc(l.categoria)}${l.mascotas?` · 🐾 ${esc(l.mascotas.slice(0,60))}`:''}${l.gestor&&l.gestor!=='Particular'?` · gestor: ${esc(l.gestor)}`:''}${l.origen_contacto?` · vía ${esc(l.origen_contacto)}`:''}</div>${extraLead(l)}</td>
       <td>${tel(l.telefono,l.pais_tel)}</td><td>${waC(l.whatsapp,l.pais_tel)}</td><td>${mailc(l)}</td><td>${webc(l)}</td>
       <td>${actc(l.actividad)}</td><td>${esc(l.zona)}</td>
@@ -1000,12 +1005,12 @@ function contactoBtns(l){let b='';const u=l.url_maps;const seg=tocaInsistir(u);c
         mCu=seg?(mensajes.email_seg_cuerpo||mensajes.email_cuerpo):(ia?ia.correo:mensajes.email_cuerpo);
   if(l.whatsapp){const d=l.whatsapp.replace(/[^\d]/g,'');const t=encodeURIComponent(rellenar(mWa,l));
     const on=enviados.wa.has(u);
-    b+=`<a class="cbtn wa ${on?'ok':'no'}" href="https://web.whatsapp.com/send?phone=${d}&text=${t}" target="_blank" onclick="marcarEnviado('${esc(u)}','wa')" title="${on?'Ya le escribiste por WhatsApp':'Abrir WhatsApp Web (aún no contactado)'}">${on?'✓ ':''}WhatsApp</a>`;}
+    b+=`<a class="cbtn wa ${on?'ok':'no'}" href="https://web.whatsapp.com/send?phone=${d}&text=${t}" target="_blank" onclick="marcarEnviado(${jsq(u)},'wa')" title="${on?'Ya le escribiste por WhatsApp':'Abrir WhatsApp Web (aún no contactado)'}">${on?'✓ ':''}WhatsApp</a>`;}
   if(l.email||l.email_decisor){const to=l.email_decisor||l.email.split(';')[0];const on=enviados.email.has(u);
-    b+=`<a class="cbtn mail ${on?'ok':'no'}" href="${urlCorreo(to,rellenar(mAs,l),rellenar(mCu,l))}" target="_blank" onclick="marcarEnviado('${esc(u)}','email')" title="${on?'Ya le escribiste por correo':'Abrir correo (aún no contactado)'}">${on?'✓ ':''}Correo</a>`;}
-  b+=`<span class="mini" title="${INFORMES[u]?'Informe PDF creado: clic para volver a crearlo':'Crear informe PDF de diagnóstico'}" onclick="unInforme('${esc(u)}')">${INFORMES[u]?'📄✓':'📄'}</span>`;
-  b+=`<span class="mini" title="${ia?'Ver / editar el mensaje con IA':'Redactar mensaje con IA'}" onclick="verIA('${esc(u)}')">${IA[u]?'✨✓':'✨'}</span>`;
-  if(l.url_fuente&&!l.whatsapp&&!l.email){b+=`<a class="cbtn" href="${esc(l.url_fuente)}" target="_blank" title="${esc(l.contactar_via||'')}">Ver en ${esc(l.fuente||'ficha')}</a>`;}
+    b+=`<a class="cbtn mail ${on?'ok':'no'}" href="${urlCorreo(to,rellenar(mAs,l),rellenar(mCu,l))}" target="_blank" onclick="marcarEnviado(${jsq(u)},'email')" title="${on?'Ya le escribiste por correo':'Abrir correo (aún no contactado)'}">${on?'✓ ':''}Correo</a>`;}
+  b+=`<span class="mini" title="${INFORMES[u]?'Informe PDF creado: clic para volver a crearlo':'Crear informe PDF de diagnóstico'}" onclick="unInforme(${jsq(u)})">${INFORMES[u]?'📄✓':'📄'}</span>`;
+  b+=`<span class="mini" title="${ia?'Ver / editar el mensaje con IA':'Redactar mensaje con IA'}" onclick="verIA(${jsq(u)})">${IA[u]?'✨✓':'✨'}</span>`;
+  if(l.url_fuente&&!l.whatsapp&&!l.email){b+=`<a class="cbtn" href="${safeUrl(l.url_fuente)}" target="_blank" title="${esc(l.contactar_via||'')}">Ver en ${esc(l.fuente||'ficha')}</a>`;}
   return b||'<span style="color:var(--faint)">—</span>';}
 function marcarEnviado(u,canal){const e=etapa(u);
   if(e==='por_contactar')setEtapa(u,'contactado');else if(tocaInsistir(u))setEtapa(u,'seguimiento');
@@ -1101,7 +1106,7 @@ async function guardarSecuencia(){const pasos=[0,1,2].map(i=>({dia:i===0?0:(pars
   await api().secuencia_set({pasos,email_ultimo_asunto:document.getElementById('sqUltAs').value,email_ultimo_cuerpo:document.getElementById('sqUltCu').value});
   document.getElementById('sqEstado').textContent='✓ Guardado';await cargarEnvios();render();}
 function pintarBajas(b){const l=[...(b.emails||[]),...(b.dominios||[]).map(d=>'@'+d)];
-  document.getElementById('bajasLista').innerHTML=l.length?l.map(x=>`<span class="bdg bdg-src">${esc(x)} <a href="#" onclick="quitarBaja('${esc(x)}');return false">✕</a></span>`).join(' '):'<span style="color:var(--faint)">vacía</span>';}
+  document.getElementById('bajasLista').innerHTML=l.length?l.map(x=>`<span class="bdg bdg-src">${esc(x)} <a href="#" onclick="quitarBaja(${jsq(x)});return false">✕</a></span>`).join(' '):'<span style="color:var(--faint)">vacía</span>';}
 async function agregarBaja(){const v=document.getElementById('bajaNueva').value.trim();if(!v)return;pintarBajas(await api().bajas_agregar(v));document.getElementById('bajaNueva').value='';}
 async function quitarBaja(v){pintarBajas(await api().bajas_quitar(v));}
 
@@ -1129,10 +1134,10 @@ function badgeEnvio(u){const st=ENVIOS[u];if(!st)return'';const n=PASOS_ACT||3;l
   else if(st.estado==='rebote'){t='↩ correo rebotó';c='env-mal';}
   else if(st.estado==='error'){t='✗ error de envío';c='env-mal';}
   else if(st.estado==='terminada'){t='✓ secuencia terminada';}
-  return `<div class="envb ${c}" onclick="verConversacion('${esc(u)}')">${t}</div>`;}
+  return `<div class="envb ${c}" onclick="verConversacion(${jsq(u)})">${t}</div>`;}
 function selEtapa(l){const u=l.url_maps,e=etapa(u),ins=tocaInsistir(u)&&!ENVIOS[u];
   const p=SEG[u]&&SEG[u].permiso;
-  return `<select class="etapa e-${e}" onchange="cambioEtapa('${esc(u)}',this)" title="${p?'Permiso: '+esc(p.fecha+' · '+p.canal+' · '+(p.persona||'')):''}">${ETAPAS.map(([k,t])=>`<option value="${k}" ${k===e?'selected':''}>${t}</option>`).join('')}</select>${ins?'<div class="insistir">🔔 toca insistir</div>':''}${badgeEnvio(u)}`;}
+  return `<select class="etapa e-${e}" onchange="cambioEtapa(${jsq(u)},this)" title="${p?'Permiso: '+esc(p.fecha+' · '+p.canal+' · '+(p.persona||'')):''}">${ETAPAS.map(([k,t])=>`<option value="${k}" ${k===e?'selected':''}>${t}</option>`).join('')}</select>${ins?'<div class="insistir">🔔 toca insistir</div>':''}${badgeEnvio(u)}`;}
 function cambioEtapa(u,sel){const e=sel.value;if(e==='acepto'){sel.value=etapa(u);abrirPermiso(u);return;}setEtapa(u,e);}
 function abrirPermiso(u){const l=LEADS.find(x=>x.url_maps===u)||{};
   document.getElementById('permUrl').value=u;document.getElementById('permNombre').textContent=l.nombre||'';
@@ -1172,8 +1177,8 @@ function renderHoja(){
   const rows=LEADS.filter(l=>!elim.has(l.url_maps)).filter(l=>!q||(`${l.nombre} ${l.categoria}`.toLowerCase().includes(q)));
   document.getElementById('hojaVacio').style.display=rows.length?'none':'block';
   document.getElementById('hojaBody').innerHTML=rows.map(l=>{const u=esc(l.url_maps);
-    return '<tr>'+cols.map(c=>`<td contenteditable="true" data-u="${u}" data-c="${c[0]}" oninput="editarCelda('${u}','${c[0]}',this.textContent)">${esc(valorCelda(l,c[0]))}</td>`).join('')+
-      `<td><button class="ib danger" style="padding:4px 8px" onclick="delFila('${u}')">✕</button></td></tr>`;}).join('');
+    return '<tr>'+cols.map(c=>`<td contenteditable="true" data-u="${u}" data-c="${esc(c[0])}" oninput="editarCelda(${jsq(l.url_maps)},${jsq(c[0])},this.textContent)">${esc(valorCelda(l,c[0]))}</td>`).join('')+
+      `<td><button class="ib danger" style="padding:4px 8px" onclick="delFila(${jsq(l.url_maps)})">✕</button></td></tr>`;}).join('');
 }
 function delFila(u){if(!confirm('¿Quitar este lead de la hoja?'))return;if(!hojaState.eliminados.includes(u))hojaState.eliminados.push(u);guardarHojaDeb();renderHoja();}
 function addColumna(){const n=prompt('Nombre de la nueva columna (ej: Notas, Estado):');if(!n)return;const k=n.trim();if(!k||hojaState.columnas.includes(k))return;hojaState.columnas.push(k);guardarHojaDeb();renderHoja();}

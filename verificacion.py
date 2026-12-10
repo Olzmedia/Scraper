@@ -8,7 +8,6 @@ Sin dependencias externas pesadas (usa dnspython si está; si no, degrada bien).
 """
 import re
 import socket
-import asyncio
 
 try:
     import dns.resolver

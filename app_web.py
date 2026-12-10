@@ -415,11 +415,7 @@ class Api:
         return os.path.join(motor.dir_datos(), "ia.json")
 
     def ia_config_get(self):
-        try:
-            with open(self._ruta_ia(), encoding="utf-8") as f:
-                c = json.load(f)
-        except Exception:
-            c = {}
+        c = self._ia_conf()
         import ia_mensajes
         return {"tiene_clave": bool(c.get("clave")), "clave_fin": (c.get("clave") or "")[-4:],
                 "modelo": c.get("modelo") or ia_mensajes.MODELO_DEFECTO,
@@ -435,19 +431,34 @@ class Api:
             if k in c:
                 actual[k] = c[k]
         if c.get("clave") is not None and c.get("clave") != "":
-            actual["clave"] = c["clave"].strip()
+            import correo_envio as ce
+            actual["clave_cifrada"] = ce.cifrar(c["clave"].strip())   # DPAPI en Windows
+            actual.pop("clave", None)
         if c.get("borrar_clave"):
             actual.pop("clave", None)
+            actual.pop("clave_cifrada", None)
         with open(self._ruta_ia(), "w", encoding="utf-8") as f:
             json.dump(actual, f)
         return self.ia_config_get()
 
     def _ia_conf(self):
+        """Configuración de IA con la clave ya descifrada (solo en memoria)."""
         try:
             with open(self._ruta_ia(), encoding="utf-8") as f:
-                return json.load(f)
+                c = json.load(f)
         except Exception:
             return {}
+        if c.get("clave") and not c.get("clave_cifrada"):
+            # migración: versiones anteriores la guardaban en texto plano
+            self.ia_config_set({"clave": c["clave"]})
+            return self._ia_conf()
+        if c.get("clave_cifrada"):
+            import correo_envio as ce
+            try:
+                c["clave"] = ce.descifrar(c["clave_cifrada"])
+            except Exception:
+                c["clave"] = ""   # otro usuario/equipo: hay que volver a escribirla
+        return c
 
     def ia_probar(self):
         import httpx
@@ -466,12 +477,8 @@ class Api:
         return pf.cargar_json(self.perfil, "mensajes_ia.json")
 
     def ia_set(self, url, obj):
-        d = pf.cargar_json(self.perfil, "mensajes_ia.json")
-        if obj:
-            d[url] = obj
-        else:
-            d.pop(url, None)
-        pf.guardar_json(self.perfil, "mensajes_ia.json", d)
+        pf.actualizar_json(self.perfil, "mensajes_ia.json",
+                           lambda d: d.__setitem__(url, obj) if obj else d.pop(url, None))
         return {"ok": True}
 
     def informes_get(self):
@@ -526,10 +533,9 @@ class Api:
                                 m = await ia_mensajes.redactar(
                                     cl, conf["clave"], l, mis, objetivo, conf.get("modelo"),
                                     conf.get("idioma", ""), con_informe=u in informes)
-                                d = pf.cargar_json(self.perfil, "mensajes_ia.json")
                                 m["fecha"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-                                d[u] = m
-                                pf.guardar_json(self.perfil, "mensajes_ia.json", d)
+                                pf.actualizar_json(self.perfil, "mensajes_ia.json",
+                                                   lambda d, u=u, m=m: d.__setitem__(u, m))
                                 self.log_lines.append(f"✨ {l.get('nombre')}: mensaje listo "
                                                       f"({m['idioma']})")
                             except PermissionError as e:
@@ -597,9 +603,9 @@ class Api:
                                 esc, cel = await cap.capturar(lead["sitio_web"], navegador)
                             ruta = os.path.join(destino, informe_pdf.nombre_archivo(lead))
                             informe_pdf.generar(lead, mis, ruta, esc, cel)
-                            d = pf.cargar_json(self.perfil, "informes.json")
-                            d[lead.get("url_maps")] = ruta
-                            pf.guardar_json(self.perfil, "informes.json", d)
+                            pf.actualizar_json(self.perfil, "informes.json",
+                                               lambda d, k=lead.get("url_maps"), r=ruta:
+                                               d.__setitem__(k, r))
                             self.log_lines.append(f"📄 {lead.get('nombre')}: informe listo")
                         except Exception as e:
                             self.log_lines.append(f"✗ Informe {lead.get('nombre')}: {e}")
@@ -642,15 +648,20 @@ class Api:
 
     def seguimiento_actualizar(self, url, obj):
         """Guarda la etapa de UN lead sin pisar los cambios del envío automático."""
-        seg = pf.cargar_seguimiento(self.perfil)
-        if obj:
-            seg[url] = obj
-        else:
-            seg.pop(url, None)
-        pf.guardar_seguimiento(self.perfil, seg)
+        with pf.LOCK:
+            seg = pf.cargar_seguimiento(self.perfil)
+            if obj:
+                seg[url] = obj
+            else:
+                seg.pop(url, None)
+            pf.guardar_seguimiento(self.perfil, seg)
         return {"ok": True}
 
     def seguimiento_etapa(self, url, etapa):
+        with pf.LOCK:
+            self._seguimiento_etapa(url, etapa)
+
+    def _seguimiento_etapa(self, url, etapa):
         seg = pf.cargar_seguimiento(self.perfil)
         s = seg.get(url) or {"historial": []}
         actual = s.get("etapa", "por_contactar")
@@ -727,27 +738,28 @@ class Api:
 
     def inscribir(self, urls):
         import secuencias as sq
-        envios = pf.cargar_json(self.perfil, "envios.json")
-        res = sq.inscribir(envios, self._leads_por_url(urls), pf.cargar_seguimiento(self.perfil),
-                           sq.cargar_bajas(motor.dir_datos()))
-        pf.guardar_json(self.perfil, "envios.json", envios)
+        leads, seg = self._leads_por_url(urls), pf.cargar_seguimiento(self.perfil)
+        bajas = sq.cargar_bajas(motor.dir_datos())
+        res = pf.actualizar_json(self.perfil, "envios.json",
+                                 lambda envios: sq.inscribir(envios, leads, seg, bajas))
         self.motor_envios.rev += 1
         return res
 
     def envio_accion(self, url, accion):
-        envios = pf.cargar_json(self.perfil, "envios.json")
-        st = envios.get(url)
-        if not st:
-            return {"ok": False}
-        if accion == "pausar" and st.get("estado") == "activa":
-            st["estado"] = "pausada"
-        elif accion == "reanudar" and st.get("estado") == "pausada":
-            st["estado"] = "activa"
-        elif accion == "quitar":
-            envios.pop(url, None)
-        pf.guardar_json(self.perfil, "envios.json", envios)
+        def aplicar(envios):
+            st = envios.get(url)
+            if not st:
+                return False
+            if accion == "pausar" and st.get("estado") == "activa":
+                st["estado"] = "pausada"
+            elif accion == "reanudar" and st.get("estado") == "pausada":
+                st["estado"] = "activa"
+            elif accion == "quitar":
+                envios.pop(url, None)
+            return True
+        ok = pf.actualizar_json(self.perfil, "envios.json", aplicar)
         self.motor_envios.rev += 1
-        return {"ok": True}
+        return {"ok": ok}
 
     def envio_activar(self, activo):
         import correo_envio as ce
@@ -785,7 +797,8 @@ class Api:
 
     def seguimiento_set(self, seg):
         try:
-            pf.guardar_seguimiento(self.perfil, seg or {})
+            with pf.LOCK:
+                pf.guardar_seguimiento(self.perfil, seg or {})
         except Exception as e:
             self.log_lines.append(f"No se pudo guardar el seguimiento: {e}")
             return {"ok": False}

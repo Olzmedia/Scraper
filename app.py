@@ -10,6 +10,7 @@ Ejecutar en desarrollo:
 """
 
 import os
+import subprocess
 import sys
 import queue
 import logging
@@ -383,9 +384,9 @@ class App(tk.Tk):
                     if sys.platform.startswith("win"):
                         os.startfile(self._salida_excel)  # noqa
                     elif sys.platform == "darwin":
-                        os.system(f'open "{self._salida_excel}"')
+                        subprocess.run(["open", self._salida_excel], check=False)
                     else:
-                        os.system(f'xdg-open "{self._salida_excel}"')
+                        subprocess.run(["xdg-open", self._salida_excel], check=False)
                 except Exception:
                     pass
 
